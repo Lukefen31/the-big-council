@@ -86,9 +86,10 @@ export function ObservatoryPage() {
     },
   ];
 
-  const networkHealthLabel = !connected
+  const rawHealth = !connected
     ? 'Offline / Incubation'
     : summary?.network_health.status || health?.status || 'Operational';
+  const networkHealthLabel = rawHealth.replace(/_/g, ' ');
 
   return (
     <section className="section">

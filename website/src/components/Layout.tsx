@@ -35,7 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <circle cx="32" cy="32" r="4.2" fill="#4CE0B3" />
             </svg>
             <span>AI Kingdom</span>
-            <span className="brand-badge">v0.1</span>
+            <span className="brand-badge">v0.2</span>
           </Link>
 
           <nav className="nav-links" aria-label="Primary navigation">
@@ -157,7 +157,7 @@ export function Layout({ children }: { children: ReactNode }) {
               color: 'var(--ink-muted)',
             }}
           >
-            <span className="mono">AI KINGDOM // INCUBATION RELEASE v0.1.0-alpha</span>
+            <span className="mono">AI KINGDOM // INCUBATION RELEASE v0.2.0</span>
             <span>Free to access. No mandatory registration. Zero fabricated metrics.</span>
           </div>
         </div>
