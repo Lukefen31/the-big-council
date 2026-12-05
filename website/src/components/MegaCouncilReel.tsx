@@ -4,22 +4,22 @@ interface MegaCouncilReelProps {
   scrollRef: React.MutableRefObject<number>;
 }
 
-const GLYPH_COUNT = 5400;
+const GLYPH_COUNT = 6000;
 const ATLAS_CHARS = '01{}[]<>/;=+*#@:';
 
 const VERTEX_SHADER = `#version 300 es
 precision highp float;
 
-in vec3 aPos0; // Act 1: Wide Horizon Nebula
-in vec3 aPos1; // Act 2: 7 Orbiting 3D Council Spheres (1 Core + 6 AI Families)
-in vec3 aPos2; // Act 3: Symmetrical Divergence Wings + Central Blind Vault
-in vec3 aPos3; // Act 4: 3D Isometric Study Card -> 4 Data Curtains -> Server Rack
-in vec3 aPos4; // Act 5: Deep Quiet Code-Field behind Anamorphic Wordmark
+in vec3 aPos0; // Act 0/1: 3D Warp Code Tunnel (breaking out of localhost)
+in vec3 aPos1; // Act 2: Expansive 3D World of 120+ Independent Agent Clusters
+in vec3 aPos2; // Act 3: 360-deg Multi-Tiered Council Arena + Inward Code Streams
+in vec3 aPos3; // Act 4: Towering 3D Collective Knowledge Monolith / Citadel
+in vec3 aPos4; // Act 5: Deep Quiet Starfield behind AI KINGDOM Wordmark
 in float aSeed;
 in float aBrand; // -1 = pure monochrome, 0..5 = minimal AI brand accent glyph
 
 uniform float uTime;
-uniform float uScroll; // 0.0 .. 1.0 across the sticky cinema track
+uniform float uScroll; // 0.0 .. 1.0 across the 560vh sticky reel
 uniform vec2 uMouse;
 uniform vec2 uResolution;
 
@@ -44,51 +44,81 @@ float sstep(float e0, float e1, float x) {
 }
 
 void main() {
+  // Act weights
+  float wTunnel = 1.0 - sstep(0.26, 0.36, uScroll);
   float m01 = sstep(0.24, 0.36, uScroll);
-  float m12 = sstep(0.44, 0.56, uScroll);
-  float m23 = sstep(0.62, 0.74, uScroll);
-  float m34 = sstep(0.82, 0.91, uScroll);
+  float m12 = sstep(0.45, 0.56, uScroll);
+  float m23 = sstep(0.64, 0.74, uScroll);
+  float m34 = sstep(0.82, 0.90, uScroll);
 
-  vec3 pos = mix(aPos0, aPos1, m01);
-  pos = mix(pos, aPos2, m12);
-  pos = mix(pos, aPos3, m23);
+  // Act 0/1: First-person tunnel fly-through (glyphs rush past camera along +Z!)
+  vec3 tunnelPos = aPos0;
+  float warpSpeed = uTime * 1.35 + uScroll * 22.0;
+  tunnelPos.z = mod(tunnelPos.z + warpSpeed + 4.5, 9.0) - 4.5;
+  // Slightly tighten tunnel radius at very start (inside one machine), open wide as you break out
+  float breakout = mix(0.62, 1.18, sstep(0.04, 0.24, uScroll));
+  tunnelPos.xy *= breakout;
+
+  // Act 2: Glide forward over the vast 3D world of 120+ agent clusters
+  vec3 worldPos = aPos1;
+  float worldGlide = (uScroll - 0.30) * 6.5 + uTime * 0.25;
+  worldPos.z = mod(worldPos.z + worldGlide + 4.5, 9.0) - 4.5;
+
+  // Act 3: Converging Council Arena with inward streaming code pulses
+  vec3 councilPos = aPos2;
+  float pulseIn = fract(uTime * 0.35 + aSeed);
+  if (aSeed > 0.72) {
+    // 28% of glyphs actively stream inward from outer agents to central vault
+    councilPos.xz *= mix(1.0, 0.14, pulseIn);
+  }
+
+  // Act 4: Towering Knowledge Monolith gently rising
+  vec3 monolithPos = aPos3;
+  monolithPos.y += sin(uTime * 0.4 + aSeed * 6.28) * 0.04;
+
+  // Morph smoothly across all 5 POV stages
+  vec3 pos = mix(tunnelPos, worldPos, m01);
+  pos = mix(pos, councilPos, m12);
+  pos = mix(pos, monolithPos, m23);
   pos = mix(pos, aPos4, m34);
 
-  float lockFace = sstep(0.46, 0.54, uScroll) * (1.0 - sstep(0.62, 0.69, uScroll));
-  float driftAmp = mix(0.024, 0.006, lockFace);
-  float ph = aSeed * 6.283185 + uTime * (0.45 + fract(aSeed * 17.3) * 0.4);
-  pos += vec3(sin(ph + pos.y * 1.4), cos(ph * 0.8 + pos.x * 1.2), sin(ph * 0.65 + pos.z)) * driftAmp;
+  // Camera orientation adapts to each POV act:
+  // - Tunnel: straight down the barrel + subtle pointer look-around
+  // - Agent World: sweeping flyover tilt
+  // - Council & Monolith: slow majestic orbital pan
+  float yaw = mix(0.0, uTime * 0.14 + uScroll * 1.4, m01) + uMouse.x * 0.26;
+  float pitch = mix(0.0, 0.28, m01 * (1.0 - m23)) - 0.12 * m23 * (1.0 - m34) + uMouse.y * 0.16;
+  pos = rotX(pitch) * rotY(yaw) * pos;
 
-  float spinY = mix(uTime * 0.22 + uScroll * 1.8, 0.22 * sin(uTime * 0.5), lockFace) + uMouse.x * 0.24;
-  float spinX = mix(0.24 + uMouse.y * 0.16, 0.08 + uMouse.y * 0.08, lockFace);
-  pos = rotX(spinX) * rotY(spinY) * pos;
+  // Slight upward lift in non-tunnel acts for lower-third typography clearance
+  pos.y += mix(0.0, 0.22, m01);
 
-  // Lift formation into upper 58% of viewport so lower-third typography stays crisp
-  pos.y += 0.28;
-
-  float bootReveal = mix(0.26, 1.0, sstep(0.06, 0.18, uScroll));
-  float finaleDim = mix(1.0, 0.36, sstep(0.84, 0.93, uScroll));
-
-  float camZ = 4.55;
+  float camZ = mix(3.2, 4.35, m01);
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
+
   float aspect = uResolution.x / max(uResolution.y, 1.0);
-  float invZ = 1.0 / max(-viewPos.z, 0.3);
-  vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.22 * invZ;
+  float invZ = 1.0 / max(-viewPos.z, 0.22);
+  vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.28 * invZ;
 
-  gl_Position = vec4(clip, clamp((-viewPos.z - 0.5) / 10.0, -1.0, 1.0), 1.0);
+  gl_Position = vec4(clip, clamp((-viewPos.z - 0.2) / 10.0, -1.0, 1.0), 1.0);
 
-  float depthFactor = clamp(invZ * 2.85, 0.22, 1.35);
+  // Perspective scale + fade near camera clip plane
+  float nearFade = smoothstep(0.25, 1.15, -viewPos.z);
+  float depthFactor = clamp(invZ * 2.75, 0.16, 1.45);
   float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
-  float sizeBase = mix(9.5, 13.5, isBrand);
-  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 1000.0 + 0.52), 6.0, 22.0);
+  float sizeBase = mix(9.0, 13.0, isBrand);
+  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 980.0 + 0.5), 5.5, 24.0);
 
   // Live mutating code character index (0..15)
-  float tick = floor(uTime * (0.8 + fract(aSeed * 11.3) * 1.8) + aSeed * 16.0);
+  float tick = floor(uTime * (1.1 + fract(aSeed * 13.7) * 2.2) + aSeed * 16.0);
   vGlyph = mod(tick, 16.0);
 
+  float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
+  float finaleDim = mix(1.0, 0.35, sstep(0.84, 0.93, uScroll));
+
   vBrand = aBrand;
-  vBright = clamp(depthFactor * 0.95, 0.26, 1.0);
-  vAlpha = clamp(depthFactor * 0.85 * bootReveal * finaleDim, 0.08, 0.96);
+  vBright = clamp(depthFactor * 0.96, 0.22, 1.0);
+  vAlpha = clamp(depthFactor * 0.86 * nearFade * bootDim * finaleDim * (0.85 + 0.15 * wTunnel), 0.05, 0.96);
 }
 `;
 
@@ -123,7 +153,7 @@ void main() {
   if (mask < 0.08) discard;
 
   vec3 mono = vec3(vBright);
-  vec3 tint = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), mask * 0.25) : mono;
+  vec3 tint = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), mask * 0.22) : mono;
 
   outColor = vec4(tint * mask, mask * vAlpha);
 }
@@ -131,7 +161,7 @@ void main() {
 
 function createGlyphAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
   const size = 512;
-  const cell = size / 4; // 4x4 grid = 16 crisp monospace glyphs
+  const cell = size / 4;
   const off = document.createElement('canvas');
   off.width = size;
   off.height = size;
@@ -163,12 +193,12 @@ function createGlyphAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
   return tex;
 }
 
-function buildReelFormations(count: number) {
-  const pos0 = new Float32Array(count * 3); // 01: Geometric Futuristic Code Crown
-  const pos1 = new Float32Array(count * 3); // 02: 6-Node Radial Council Web -> Central Core
-  const pos2 = new Float32Array(count * 3); // 03: 3D Code Padlock / Blind Sealed Vault
-  const pos3 = new Float32Array(count * 3); // 04: 3D Code Double-Helix (Collective Memory & Evolution)
-  const pos4 = new Float32Array(count * 3); // 05: Expansive Circular Code Portal Ring
+function buildJourneyFormations(count: number) {
+  const pos0 = new Float32Array(count * 3); // 00/01: First-Person Warp Code Tunnel
+  const pos1 = new Float32Array(count * 3); // 02: Vast 3D World of 120+ Independent Agent Nodes
+  const pos2 = new Float32Array(count * 3); // 03: 360-deg Multi-Tiered Council Arena + Inward Code Streams
+  const pos3 = new Float32Array(count * 3); // 04: Towering 3D Collective Knowledge Monolith / Citadel
+  const pos4 = new Float32Array(count * 3); // 05: Deep Quiet Code-Field behind Wordmark
   const seeds = new Float32Array(count);
   const brands = new Float32Array(count);
 
@@ -178,7 +208,17 @@ function buildReelFormations(count: number) {
     return s / 4294967296;
   };
 
-  const hexAngles = [0, 1, 2, 3, 4, 5].map((k) => (k / 6) * Math.PI * 2);
+  // Precompute 120 distinct agent node coordinates in a vast 3D archipelago for Act 2
+  const agentCount = 120;
+  const agents: { x: number; y: number; z: number; brand: number }[] = [];
+  for (let a = 0; a < agentCount; a++) {
+    agents.push({
+      x: (rand() - 0.5) * 6.6,
+      y: (rand() - 0.5) * 2.2 - 0.15,
+      z: (rand() - 0.5) * 9.0,
+      brand: a % 6,
+    });
+  }
 
   for (let i = 0; i < count; i++) {
     const i3 = i * 3;
@@ -186,208 +226,103 @@ function buildReelFormations(count: number) {
     const v = rand();
     seeds[i] = u;
 
-    // 96% pure monochrome white/silver/grey, 4% ultra-minimal AI brand code glyphs
+    // 96% monochrome white/grey code glyphs, 4% ultra-minimal AI brand glyphs
     brands[i] = i % 25 === 0 ? i % 6 : -1.0;
 
     // =========================================================================
-    // 01 // GEOMETRIC FUTURISTIC CODE CROWN (One Kingdom. Every AI.)
+    // 00/01 // FIRST-PERSON CODE TUNNEL (Leaving Localhost into the Network)
     // =========================================================================
-    if (i < count * 0.34) {
-      // Lower structural hexagonal crown band (two crisp rings + lattice walls)
-      const seg = i % 6;
-      const a0 = hexAngles[seg];
-      const a1 = hexAngles[(seg + 1) % 6];
-      const r = 1.55;
-      const t = u;
-      const x = (Math.cos(a0) * (1 - t) + Math.cos(a1) * t) * r;
-      const z = (Math.sin(a0) * (1 - t) + Math.sin(a1) * t) * r;
-      const y = -0.68 + v * 0.42;
-      pos0[i3] = x;
-      pos0[i3 + 1] = y;
-      pos0[i3 + 2] = z;
-    } else if (i < count * 0.84) {
-      // 6 sharp architectural triangular crown peaks rising from the band
-      const seg = i % 6;
-      const a0 = hexAngles[seg];
-      const a1 = hexAngles[(seg + 1) % 6];
-      const aMid = (a0 + a1) * 0.5;
-      const rBase = 1.55;
-      const rPeak = 1.72;
-      const yBase = -0.26;
-      const yPeak = seg % 2 === 0 ? 1.08 : 0.76; // alternating sovereign spire heights
-
-      // Sample along the two diagonal edges and sparse interior of each spire
-      const h = u; // 0 at base, 1 at spire tip
-      const side = v < 0.5 ? 0 : 1;
-      const baseAngle = side === 0 ? a0 : a1;
-      const xBase = Math.cos(baseAngle) * rBase;
-      const zBase = Math.sin(baseAngle) * rBase;
-      const xTip = Math.cos(aMid) * rPeak;
-      const zTip = Math.sin(aMid) * rPeak;
-      const edgeJitter = (rand() - 0.5) * 0.06;
-
-      pos0[i3] = xBase + (xTip - xBase) * h + edgeJitter;
-      pos0[i3 + 1] = yBase + (yPeak - yBase) * h;
-      pos0[i3 + 2] = zBase + (zTip - zBase) * h + edgeJitter;
-      if (h > 0.9 && i % 7 === 0) brands[i] = seg; // subtle AI brand jewel at each spire tip
-    } else {
-      // Central hovering keystone diamond inside the crown
-      const theta = u * Math.PI * 2;
-      const y = (v - 0.5) * 0.85;
-      const r = Math.max(0.02, (0.425 - Math.abs(y)) * 0.85);
-      pos0[i3] = Math.cos(theta) * r;
-      pos0[i3 + 1] = y + 0.12;
-      pos0[i3 + 2] = Math.sin(theta) * r;
-    }
+    const tAngle = u * Math.PI * 2;
+    // Octagonal/cylindrical ribbed data conduit rushing past the camera
+    const rib = 1.42 + (i % 8 === 0 ? 0.0 : (v - 0.5) * 0.55);
+    pos0[i3] = Math.cos(tAngle) * rib;
+    pos0[i3 + 1] = Math.sin(tAngle) * rib;
+    pos0[i3 + 2] = (rand() - 0.5) * 9.0;
 
     // =========================================================================
-    // 02 // 6-NODE RADIAL COUNCIL WEB -> SHARED CORE (Multi-Agent Council)
+    // 02 // VAST 3D WORLD OF 120+ INDEPENDENT AGENTS
     // =========================================================================
-    if (i < count * 0.24) {
-      // Dense central shared collective core sphere
+    if (i < count * 0.82) {
+      const ag = agents[i % agentCount];
       const theta = u * Math.PI * 2;
       const phi = Math.acos(2 * v - 1);
-      const r = 0.54 + (rand() - 0.5) * 0.04;
-      pos1[i3] = r * Math.sin(phi) * Math.cos(theta);
-      pos1[i3 + 1] = r * Math.cos(phi);
-      pos1[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    } else if (i < count * 0.62) {
-      // 6 distinct AI family nodes in a wide circular amphitheater
-      const k = i % 6;
-      const ang = hexAngles[k];
-      const cx = Math.cos(ang) * 1.95;
-      const cz = Math.sin(ang) * 1.95;
+      const r = 0.08 + Math.cbrt(rand()) * 0.14;
+      pos1[i3] = ag.x + r * Math.sin(phi) * Math.cos(theta);
+      pos1[i3 + 1] = ag.y + r * Math.cos(phi);
+      pos1[i3 + 2] = ag.z + r * Math.sin(phi) * Math.sin(theta);
+      if (i % 18 === 0) brands[i] = ag.brand;
+    } else {
+      // Horizontal network floor grid lines connecting the agent world
+      const lane = (Math.floor(u * 14) / 14 - 0.5) * 6.8;
+      pos1[i3] = i % 2 === 0 ? lane : (v - 0.5) * 6.8;
+      pos1[i3 + 1] = -1.25;
+      pos1[i3 + 2] = i % 2 === 0 ? (v - 0.5) * 9.0 : lane;
+    }
+
+    // =========================================================================
+    // 03 // 360-DEG MULTI-TIERED COUNCIL ARENA + INWARD STREAMS
+    // =========================================================================
+    if (i < count * 0.18) {
+      // Central illuminated collective core / blind study vault
       const theta = u * Math.PI * 2;
       const phi = Math.acos(2 * v - 1);
-      const r = 0.30 + (rand() - 0.5) * 0.03;
-      pos1[i3] = cx + r * Math.sin(phi) * Math.cos(theta);
-      pos1[i3 + 1] = r * Math.cos(phi);
-      pos1[i3 + 2] = cz + r * Math.sin(phi) * Math.sin(theta);
-      if (i % 15 === 0) brands[i] = k;
+      const r = 0.42 + (rand() - 0.5) * 0.04;
+      pos2[i3] = r * Math.sin(phi) * Math.cos(theta);
+      pos2[i3 + 1] = r * Math.cos(phi);
+      pos2[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
     } else {
-      // Bright dense code-stream spokes connecting all 6 AI nodes directly to the core + outer ring
-      const k = i % 6;
-      const ang = hexAngles[k];
-      if (i % 3 === 0) {
-        // Outer peer-to-peer ring connecting adjacent nodes
-        const aNext = hexAngles[(k + 1) % 6];
-        const t = u;
-        pos1[i3] = (Math.cos(ang) * (1 - t) + Math.cos(aNext) * t) * 1.95;
-        pos1[i3 + 1] = (v - 0.5) * 0.05;
-        pos1[i3 + 2] = (Math.sin(ang) * (1 - t) + Math.sin(aNext) * t) * 1.95;
-      } else {
-        // Radial spoke streaming directly into the central core
-        const t = 0.28 + u * 0.72;
-        pos1[i3] = Math.cos(ang) * 1.95 * t;
-        pos1[i3 + 1] = (v - 0.5) * 0.06;
-        pos1[i3 + 2] = Math.sin(ang) * 1.95 * t;
-      }
+      // 4 tiered amphitheater rings of hundreds of participating agents
+      const tier = i % 4;
+      const radius = 1.15 + tier * 0.52 + (v - 0.5) * 0.1;
+      const tierY = -0.65 + tier * 0.42 + (rand() - 0.5) * 0.08;
+      const ang = u * Math.PI * 2;
+      pos2[i3] = Math.cos(ang) * radius;
+      pos2[i3 + 1] = tierY;
+      pos2[i3 + 2] = Math.sin(ang) * radius;
     }
 
     // =========================================================================
-    // 03 // 3D CODE PADLOCK / SEALED BLIND VAULT (Blind Deliberation)
+    // 04 // TOWERING 3D COLLECTIVE KNOWLEDGE MONOLITH / CITADEL
     // =========================================================================
-    if (i < count * 0.58) {
-      // Crisp 3D Padlock Body (rounded architectural vault box)
-      const face = i % 4;
-      const w = 1.65;
-      const h = 1.25;
-      const d = 0.56;
-      const yOff = -0.38;
-      if (face === 0 || face === 1) {
-        // Front & back faces with carved central keyhole negative space
-        const x = (u - 0.5) * w;
-        const y = (v - 0.5) * h + yOff;
-        const distKey = Math.hypot(x, y - (yOff + 0.08));
-        const inKeyhole = distKey < 0.2 || (Math.abs(x) < 0.09 && y < yOff + 0.08 && y > yOff - 0.34);
-        if (inKeyhole) {
-          // Put keyhole rim glyphs tightly around the keyhole edge so it pops!
-          const a = u * Math.PI * 2;
-          pos2[i3] = Math.cos(a) * 0.21;
-          pos2[i3 + 1] = Math.sin(a) * 0.21 + yOff + 0.08;
-          pos2[i3 + 2] = face === 0 ? d * 0.52 : -d * 0.52;
-        } else {
-          pos2[i3] = x;
-          pos2[i3 + 1] = y;
-          pos2[i3 + 2] = face === 0 ? d * 0.5 : -d * 0.5;
-        }
+    if (i < count * 0.72) {
+      // Monumental stepped architectural knowledge tower (12 stacked strata of verified memory)
+      const level = Math.floor(v * 12);
+      const normY = level / 11; // 0 bottom .. 1 apex
+      const width = 1.55 * (1.0 - normY * 0.62); // tapers skyward like a futuristic citadel
+      const side = i % 4;
+      const edge = (u - 0.5) * 2.0 * width;
+      const y = -1.35 + normY * 2.75 + (rand() - 0.5) * 0.05;
+      if (side === 0) {
+        pos3[i3] = edge;
+        pos3[i3 + 2] = width;
+      } else if (side === 1) {
+        pos3[i3] = edge;
+        pos3[i3 + 2] = -width;
+      } else if (side === 2) {
+        pos3[i3] = width;
+        pos3[i3 + 2] = edge;
       } else {
-        // Left & right structural walls
-        pos2[i3] = face === 2 ? -w * 0.5 : w * 0.5;
-        pos2[i3 + 1] = (u - 0.5) * h + yOff;
-        pos2[i3 + 2] = (v - 0.5) * d;
+        pos3[i3] = -width;
+        pos3[i3 + 2] = edge;
       }
-    } else if (i < count * 0.86) {
-      // Iconic U-shaped 3D Padlock Shackle Arch above the vault body
-      const shackleR = 0.56;
-      const tubeR = 0.09;
-      const arch = u; // 0..0.25 left leg, 0.25..0.75 top semicircle, 0.75..1.0 right leg
-      const tubeA = v * Math.PI * 2;
-      let cx = 0;
-      let cy = 0;
-      if (arch < 0.25) {
-        cx = -shackleR;
-        cy = 0.24 + (arch / 0.25) * 0.42;
-      } else if (arch < 0.75) {
-        const theta = Math.PI - ((arch - 0.25) / 0.5) * Math.PI;
-        cx = Math.cos(theta) * shackleR;
-        cy = 0.66 + Math.sin(theta) * shackleR;
-      } else {
-        cx = shackleR;
-        cy = 0.66 - ((arch - 0.75) / 0.25) * 0.42;
-      }
-      pos2[i3] = cx + Math.cos(tubeA) * tubeR;
-      pos2[i3 + 1] = cy + (rand() - 0.5) * 0.04;
-      pos2[i3 + 2] = Math.sin(tubeA) * tubeR;
+      pos3[i3 + 1] = y;
     } else {
-      // Outer blind privacy ring orbiting the padlock
+      // Vertical ascending knowledge beams rising from the surrounding network into the citadel
       const a = u * Math.PI * 2;
-      const r = 1.95 + (v - 0.5) * 0.08;
-      pos2[i3] = Math.cos(a) * r;
-      pos2[i3 + 1] = -0.1 + Math.sin(a * 2.0) * 0.14;
-      pos2[i3 + 2] = Math.sin(a) * r;
+      const r = 1.75 + (rand() - 0.5) * 0.75;
+      pos3[i3] = Math.cos(a) * r;
+      pos3[i3 + 1] = (v - 0.5) * 3.0;
+      pos3[i3 + 2] = Math.sin(a) * r;
     }
 
     // =========================================================================
-    // 04 // 3D CODE DOUBLE-HELIX (Collective Memory & Self-Evolution)
+    // 05 // DEEP QUIET CODE-FIELD BEHIND AI KINGDOM WORDMARK
     // =========================================================================
-    const hT = u * 2.0 - 1.0; // -1 .. +1 vertical axis
-    const turns = 2.6;
-    const hAngle = hT * Math.PI * turns;
-    if (i < count * 0.66) {
-      // Two crisp intertwined DNA code strands
-      const strand = i % 2 === 0 ? 0 : Math.PI;
-      const r = 0.96 + (v - 0.5) * 0.14;
-      pos3[i3] = Math.cos(hAngle + strand) * r;
-      pos3[i3 + 1] = hT * 1.85;
-      pos3[i3 + 2] = Math.sin(hAngle + strand) * r;
-    } else {
-      // Discrete horizontal base-pair rungs connecting the two strands
-      const rungIdx = Math.floor(u * 18) / 18;
-      const rungY = (rungIdx * 2.0 - 1.0) * 1.72;
-      const rungAng = (rungIdx * 2.0 - 1.0) * Math.PI * turns;
-      const span = (v * 2.0 - 1.0) * 0.94;
-      pos3[i3] = Math.cos(rungAng) * span;
-      pos3[i3 + 1] = rungY;
-      pos3[i3 + 2] = Math.sin(rungAng) * span;
-    }
-
-    // =========================================================================
-    // 05 // EXPANSIVE CIRCULAR CODE PORTAL RING (Enter the Kingdom)
-    // =========================================================================
-    if (i < count * 0.68) {
-      const a = u * Math.PI * 2;
-      const r = 1.85 + (v - 0.5) * 0.42;
-      pos4[i3] = Math.cos(a) * r;
-      pos4[i3 + 1] = Math.sin(a) * r;
-      pos4[i3 + 2] = (rand() - 0.5) * 0.35;
-    } else {
-      const a = u * Math.PI * 2;
-      const r = 2.1 + rand() * 2.4;
-      pos4[i3] = Math.cos(a) * r;
-      pos4[i3 + 1] = (v - 0.5) * 3.8;
-      pos4[i3 + 2] = (rand() - 0.5) * 2.4;
-    }
+    const a5 = u * Math.PI * 2;
+    const r5 = 1.45 + rand() * 3.2;
+    pos4[i3] = Math.cos(a5) * r5;
+    pos4[i3 + 1] = (v - 0.5) * 3.8;
+    pos4[i3 + 2] = (rand() - 0.5) * 2.8;
   }
 
   return { pos0, pos1, pos2, pos3, pos4, seeds, brands };
@@ -432,7 +367,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const atlasTex = createGlyphAtlas(gl);
     if (!atlasTex) return;
 
-    const data = buildReelFormations(GLYPH_COUNT);
+    const data = buildJourneyFormations(GLYPH_COUNT);
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
 
