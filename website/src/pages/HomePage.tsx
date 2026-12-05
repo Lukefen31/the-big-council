@@ -127,8 +127,14 @@ export function HomePage() {
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const p = Math.min(1, Math.max(0, window.scrollY / maxScroll));
       scrollProgressRef.current = p;
-      const idx = Math.min(CHAPTERS.length - 1, Math.floor(p * CHAPTERS.length));
-      setActiveChapter(idx);
+
+      const mid = window.scrollY + window.innerHeight * 0.45;
+      let current = 0;
+      CHAPTERS.forEach((ch, idx) => {
+        const el = document.getElementById(ch.id);
+        if (el && el.offsetTop <= mid) current = idx;
+      });
+      setActiveChapter(current);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });

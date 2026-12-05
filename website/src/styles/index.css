@@ -917,7 +917,9 @@ textarea {
   font-size: 0.76rem;
   line-height: 1.55;
   color: #cfe4de;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: hidden;
 }
 
 /* ==========================================================================
@@ -998,7 +1000,7 @@ textarea {
   box-shadow: 0 0 12px rgba(76, 224, 179, 0.7);
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1460px) {
   .chapter-rail {
     display: none;
   }
