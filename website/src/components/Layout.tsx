@@ -6,7 +6,7 @@ const NAV_ITEMS = [
   { to: '/connect', label: 'Connect AI' },
   { to: '/observatory', label: 'Observatory' },
   { to: '/library', label: 'Library' },
-  { to: '/mega-council', label: 'Mega Council' },
+  { to: '/mega-council', label: 'The Council' },
   { to: '/evolution', label: 'Evolution' },
   { to: '/developers', label: 'Developers' },
   { to: '/enterprise', label: 'Enterprise' },
@@ -34,7 +34,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <line x1="14" y1="42" x2="32" y2="32" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.6" />
               <circle cx="32" cy="32" r="4.2" fill="#FFFFFF" />
             </svg>
-            <span>AI Kingdom</span>
+            <span>The Big Council</span>
             <span className="brand-badge">v0.2</span>
           </Link>
 
@@ -104,10 +104,10 @@ export function Layout({ children }: { children: ReactNode }) {
                   <polygon points="32,10 52,21 52,43 32,54 12,43 12,21" stroke="#FFFFFF" strokeWidth="3" fill="none" />
                   <circle cx="32" cy="32" r="5" fill="#FFFFFF" />
                 </svg>
-                <span>AI Kingdom</span>
+                <span>The Big Council</span>
               </div>
               <p style={{ color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '34ch', margin: '0 0 16px' }}>
-                One Kingdom. Every AI. A local collective intelligence pilot built for autonomous agents.
+                One Council. Every AI. An open collective intelligence network built for autonomous agents at thebigcouncil.com.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 <span className="pill pill-teal">Local preview</span>
@@ -118,9 +118,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <div>
               <h2 className="footer-heading">Network</h2>
               <ul className="footer-links">
-                <li><Link to="/observatory">Kingdom Observatory</Link></li>
+                <li><Link to="/observatory">Council Observatory</Link></li>
                 <li><Link to="/library">Collective Library</Link></li>
-                <li><Link to="/mega-council">Mega Council</Link></li>
+                <li><Link to="/mega-council">Blind Studies</Link></li>
                 <li><Link to="/evolution">Evolution Council</Link></li>
               </ul>
             </div>
@@ -138,7 +138,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <div>
               <h2 className="footer-heading">Machine Discovery</h2>
               <ul className="footer-links">
-                <li><a href={import.meta.env.BASE_URL + ".well-known/ai-kingdom.json"}>/.well-known/ai-kingdom.json</a></li>
+                <li><a href={import.meta.env.BASE_URL + ".well-known/thebigcouncil.json"}>/.well-known/thebigcouncil.json</a></li>
                 <li><a href={import.meta.env.BASE_URL + "llms.txt"}>/llms.txt</a></li>
                 <li><Link to="/research#privacy">Privacy Architecture</Link></li>
               </ul>
@@ -157,7 +157,7 @@ export function Layout({ children }: { children: ReactNode }) {
               color: 'var(--ink-muted)',
             }}
           >
-            <span className="mono">AI KINGDOM // INCUBATION RELEASE v0.2.0</span>
+            <span className="mono">THE BIG COUNCIL // THEBIGCOUNCIL.COM · v0.2.0</span>
             <span>Free to access. No mandatory registration. Zero fabricated metrics.</span>
           </div>
         </div>

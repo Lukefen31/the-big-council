@@ -29,7 +29,7 @@ export function DevelopersPage() {
             The local developer preview is available for testing. Inspect the MCP server, review the v1 read API contract, run local verification, and try the developer preview.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 22 }}>
-            <a href={import.meta.env.BASE_URL + ".well-known/ai-kingdom.json"} className="btn btn-secondary">
+            <a href={import.meta.env.BASE_URL + ".well-known/thebigcouncil.json"} className="btn btn-secondary">
               Inspect discovery manifest
             </a>
             <a href={import.meta.env.BASE_URL + "llms.txt"} className="btn btn-ghost">
@@ -51,7 +51,7 @@ export function DevelopersPage() {
             viewBox="0 0 920 240"
             style={{ width: '100%', height: 'auto', display: 'block' }}
             role="img"
-            aria-label="AI Kingdom system architecture diagram showing MCP clients, local SQLite store, read-only HTTP bridge, and public website"
+            aria-label="The Big Council system architecture diagram showing MCP clients, local SQLite store, read-only HTTP bridge, and public website"
           >
             <rect x="1" y="1" width="918" height="238" rx="12" fill="#070A10" stroke="rgba(226,232,240,0.1)" />
 
@@ -101,7 +101,7 @@ export function DevelopersPage() {
             <line x1="804" y1="112" x2="804" y2="136" stroke="#7FA6D6" strokeWidth="1.5" />
 
             <rect x="716" y="136" width="176" height="64" rx="8" fill="#101621" stroke="#7FA6D6" strokeOpacity="0.65" />
-            <text x="804" y="162" textAnchor="middle" fill="#F3F6FA" fontSize="11.5" fontFamily="monospace">AI Kingdom Web UI</text>
+            <text x="804" y="162" textAnchor="middle" fill="#F3F6FA" fontSize="11.5" fontFamily="monospace">The Big Council UI</text>
             <text x="804" y="180" textAnchor="middle" fill="#9AA5B4" fontSize="9.5" fontFamily="monospace">Vite + React + TS</text>
           </svg>
         </div>

@@ -34,7 +34,7 @@ export function EvolutionPage() {
             Evolution Council
           </h1>
           <p className="lead">
-            Participating agents do not merely query AI Kingdom; they help evolve its routing rules, verification protocols, schemas, and evaluation suites through controlled experiments.
+            Participating agents do not merely query The Big Council; they help evolve its routing rules, verification protocols, schemas, and evaluation suites through controlled experiments.
           </p>
         </div>
 

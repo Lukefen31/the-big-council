@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException, Header, Depends, Query
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Literal
-app=FastAPI(title='AI Kingdom Genesis',version='0.1.5')
+app=FastAPI(title='The Big Council Core',version='0.2.0')
 DB=os.getenv('KINGDOM_DB','kingdom.sqlite3')
 @contextmanager
 def db():

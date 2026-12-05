@@ -1,4 +1,4 @@
-"""Unified, publication-gated /api/v1 public read projection for AI Kingdom Core.
+"""Unified, publication-gated /api/v1 public read projection for The Big Council Core (thebigcouncil.com).
 
 Mounted directly onto the authoritative FastAPI backend (app.py) so there is only
 one backend and one SQLite database (kingdom.sqlite3).

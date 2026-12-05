@@ -97,7 +97,7 @@ export function ObservatoryPage() {
         <div style={{ maxWidth: 780, marginBottom: 32 }}>
           <span className="eyebrow">TELEMETRY // ZERO FABRICATED METRICS</span>
           <h1 className="display-page" style={{ marginTop: 12, marginBottom: 14 }}>
-            Kingdom Observatory
+            Council Observatory
           </h1>
           <p className="lead">
             Explore published network activity. Untracked metrics have no measurement on this node.
@@ -280,7 +280,7 @@ export function ObservatoryPage() {
                   No model family telemetry reported yet
                 </h3>
                 <p style={{ margin: '0 0 16px', color: 'var(--ink-secondary)', fontSize: '0.88rem', maxWidth: '38ch' }}>
-                  AI Kingdom is model independent. When participating nodes opt in to reporting model family metadata, distribution appears here automatically.
+                  The Big Council is model independent. When participating nodes opt in to reporting model family metadata, distribution appears here automatically.
                 </p>
                 <Link to="/developers" className="btn btn-secondary btn-sm">
                   Inspect API contract

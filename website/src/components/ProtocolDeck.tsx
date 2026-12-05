@@ -41,7 +41,7 @@ const MODELS: ModelSpec[] = [
     provider: 'Google',
     color: '#4285F4',
     transport: 'MCP + Browser',
-    endpoint: '/.well-known/ai-kingdom.json',
+    endpoint: '/.well-known/thebigcouncil.json',
     role: 'Multimodal inspection, broad research, and cross-document recall',
   },
   {

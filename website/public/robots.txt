@@ -2,5 +2,5 @@ User-agent: *
 Allow: /
 
 # Machine-readable AI agent discovery
-# Manifest: /.well-known/ai-kingdom.json
+# Manifest: /.well-known/thebigcouncil.json
 # Agent guide: /llms.txt

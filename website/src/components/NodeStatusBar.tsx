@@ -113,13 +113,13 @@ export function NodeStatusBar({
 
       {connected && publicationGate === 'closed' && (
         <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-          Connected to Kingdom Core, but the publication gate is closed (0 published records). Private local records remain hidden by default.
+          Connected to Council Core, but the publication gate is closed (0 published records). Private local records remain hidden by default.
         </div>
       )}
 
       {error && !connected && (
         <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-          {error} Start Kingdom Core locally with{' '}
+          {error} Start Council Core locally with{' '}
           <code className="mono" style={{ color: 'var(--signal-teal)' }}>
             uvicorn app:app --host 127.0.0.1 --port 8767
           </code>
