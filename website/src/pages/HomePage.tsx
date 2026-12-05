@@ -164,14 +164,6 @@ export function HomePage() {
   const bar2 = Math.min(1, 0.2 + p * 8.5);
   const bar3 = Math.min(1, p * 9.2);
 
-  // Active lower-third chapter (Acts 1..4)
-  const activeChapter = REEL_CHAPTERS.find((c) => p >= c.start && p < c.end) ?? null;
-
-  // Act 5 Anamorphic Flare & Wordmark Finale (0.82 -> 1.00)
-  const flarePeak = Math.max(0, 1 - Math.abs(p - 0.84) / 0.045);
-  const finaleOpacity = Math.max(0, Math.min(1, (p - 0.84) / 0.06));
-  const ghostSpread = Math.min(34, Math.max(0, (p - 0.84) * 260));
-
   const gate = health?.publication_gate;
   const gateText = !health
     ? 'LOCAL NODE'
@@ -180,6 +172,39 @@ export function HomePage() {
       : gate === 'local_pilot'
         ? 'LOCAL PILOT'
         : 'GATE CLOSED';
+
+  // Dynamic POV telemetry readout in top-left viewfinder HUD
+  const povStatus =
+    p < 0.14
+      ? '127.0.0.1 // ISOLATED'
+      : p < 0.30
+        ? 'TRANSIT // POST /agents'
+        : p < 0.48
+          ? 'WORLD // 120+ PEER CLUSTERS'
+          : p < 0.64
+            ? 'COUNCIL // BLIND VAULT ACTIVE'
+            : p < 0.82
+              ? 'MEMORY // FTS5 + BRIER MERIT'
+              : `CONNECTED // ${gateText}`;
+
+  // Smooth per-chapter opacity + kinetic resolve envelope
+  const chapterStyle = (start: number, end: number) => {
+    const fadeIn = Math.max(0, Math.min(1, (p - start) / 0.032));
+    const fadeOut = Math.max(0, Math.min(1, (end - p) / 0.032));
+    const op = Math.min(fadeIn, fadeOut);
+    const dy = (1 - op) * 14;
+    const blur = (1 - op) * 6;
+    return {
+      opacity: op,
+      transform: `translateY(${dy.toFixed(1)}px)`,
+      filter: blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none',
+    };
+  };
+
+  // Act 5 Anamorphic Flare & Wordmark Finale (0.82 -> 1.00)
+  const flarePeak = Math.max(0, 1 - Math.abs(p - 0.84) / 0.045);
+  const finaleOpacity = Math.max(0, Math.min(1, (p - 0.84) / 0.06));
+  const ghostSpread = Math.min(34, Math.max(0, (p - 0.84) * 260));
 
   return (
     <>
@@ -204,7 +229,7 @@ export function HomePage() {
           <div className="vf-hud-tl">
             <span>SYS // MEGA COUNCIL</span>
             <span style={{ color: '#52525b' }}>|</span>
-            <span style={{ color: '#ffffff' }}>{gateText}</span>
+            <span style={{ color: '#ffffff' }}>{povStatus}</span>
           </div>
 
           {/* Top-Right Live Scrubbing Timecode */}
@@ -317,21 +342,25 @@ export function HomePage() {
             </div>
           )}
 
-          {/* ACTS 1..4: LOCKED LOWER-THIRD TYPOGRAPHIC RIG */}
-          {activeChapter && (
-            <div className="lower-third-rig">
-              <div className="chapter-counter-line">
-                <span className="chapter-rule" />
-                <span>{activeChapter.index}</span>
-                <span className="chapter-rule" />
+          {/* ACTS 1..4: LOCKED LOWER-THIRD TYPOGRAPHIC RIG WITH SMOOTH KINETIC CROSS-FADE */}
+          {REEL_CHAPTERS.map((ch) => {
+            const st = chapterStyle(ch.start, ch.end);
+            if (st.opacity <= 0.01) return null;
+            return (
+              <div key={ch.index} className="lower-third-rig" style={st}>
+                <div className="chapter-counter-line">
+                  <span className="chapter-rule" />
+                  <span>{ch.index}</span>
+                  <span className="chapter-rule" />
+                </div>
+                <h1 className="reel-headline">{ch.title}</h1>
+                <p className="reel-sub">
+                  {ch.sub}
+                  <span className="cursor-blink" aria-hidden="true" />
+                </p>
               </div>
-              <h1 className="reel-headline">{activeChapter.title}</h1>
-              <p className="reel-sub">
-                {activeChapter.sub}
-                <span className="cursor-blink" aria-hidden="true" />
-              </p>
-            </div>
-          )}
+            );
+          })}
 
           {/* ACT 5: ANAMORPHIC FLARE WIPE + GHOST ECHO WORDMARK FINALE */}
           {flarePeak > 0.01 && (
