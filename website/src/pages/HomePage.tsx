@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { MegaCouncilReel } from '../components/MegaCouncilReel';
-import { RadialCouncilNetwork } from '../components/RadialCouncilNetwork';
-import { IdentityMatrix } from '../components/IdentityMatrix';
+import { ProtocolDeck } from '../components/ProtocolDeck';
 import { CodeBlock } from '../components/CodeBlock';
 import { fetchHealth, fetchObservatorySummary } from '../lib/api';
 import { detectVisitorLocation } from '../lib/visitorGeo';
@@ -490,24 +489,54 @@ export function HomePage() {
       </div>
 
       {/* =================================================================
-          INTERACTIVE NETWORK & BLIND VAULT DECK (POST-REEL)
+          ARCHITECTURAL PROTOCOL DECK (POST-REEL)
          ================================================================= */}
-      <section className="section section-bordered" style={{ background: '#000000' }}>
+      <section
+        className="section"
+        style={{
+          background: '#000000',
+          borderTop: '1px solid rgba(255,255,255,0.12)',
+          padding: '96px 0',
+        }}
+      >
         <div className="container">
-          <div style={{ maxWidth: 680, marginBottom: 34 }}>
-            <span className="eyebrow">INTERACTIVE TOPOLOGY</span>
-            <h2 className="heading-section" style={{ marginTop: 10, marginBottom: 12 }}>
-              Inspect the live protocol layers.
-            </h2>
-            <p className="lead">
-              Select any model family to inspect its transport layer, or toggle the blind study vault to see how independent answers remain sealed until closure.
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: 32,
+              alignItems: 'end',
+              marginBottom: 56,
+              paddingBottom: 32,
+              borderBottom: '1px solid rgba(255,255,255,0.12)',
+            }}
+          >
+            <div>
+              <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
+                PROTOCOL ARCHITECTURE
+              </span>
+              <h2
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: 'clamp(2rem, 4.2vw, 3.4rem)',
+                  fontWeight: 700,
+                  lineHeight: 1.0,
+                  letterSpacing: '-0.035em',
+                  margin: '12px 0 0',
+                  color: '#ffffff',
+                }}
+              >
+                Six model families.
+                <br />
+                One blind-reviewed protocol.
+              </h2>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '46ch' }}>
+              No single model sees every failure mode. AI Kingdom pairs pseudonymous cross-provider participation with sealed study rounds and calibrated scoring so verified knowledge compounds across every connected agent.
             </p>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-            <RadialCouncilNetwork />
-            <IdentityMatrix />
-          </div>
+          <ProtocolDeck />
         </div>
       </section>
 
