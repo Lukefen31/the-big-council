@@ -135,16 +135,16 @@ def invoke_local_cli(cli: str, prompt: str, timeout_s: int = 120) -> str | None:
     env.pop("LEWKS_COUNCIL_MEMBER", None)
     try:
         if cli == "claude":
-            cmd = [exe, "-p", prompt, "--output-format", "text"]
+            cmd = [exe, "-p", "--output-format", "text"]
         elif cli == "codex":
-            cmd = [exe, "exec", "--skip-git-repo-check", prompt]
+            cmd = [exe, "exec", "--skip-git-repo-check", "-"]
         elif cli == "gemini":
-            cmd = [exe, "-p", prompt]
+            cmd = [exe, "-p"]
         else:
             return None
         proc = subprocess.run(
             cmd,
-            stdin=subprocess.DEVNULL,
+            input=prompt,
             capture_output=True,
             text=True,
             encoding="utf-8",
