@@ -1,157 +1,197 @@
-import { useRead } from '../lib/useRead';
-import { PAGE_SIZE, Pagination } from '../components/Pagination';
-import { useCallback, useState } from 'react';
-import { CheckCircle2, FlaskConical, GitBranch, Lightbulb, SearchCheck } from 'lucide-react';
-import { fetchHealth, fetchEvolutionProposals } from '../lib/api';
-import type { ProposalStage } from '../lib/types';
+import { useCallback, useEffect, useState } from 'react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
-
-const STAGES: { value: 'all' | ProposalStage; label: string }[] = [
-  { value: 'all', label: 'All stages' },
-  { value: 'proposed', label: 'Proposed' },
-  { value: 'evaluating', label: 'Evaluating' },
-  { value: 'experiment', label: 'Experiment' },
-  { value: 'accepted', label: 'Accepted' },
-  { value: 'rejected', label: 'Rejected' },
-];
+import { fetchEvolutionProposals, fetchHealth } from '../lib/api';
+import type { EvolutionProposal, HealthResponse } from '../lib/types';
 
 export function EvolutionPage() {
-  const [stage, setStage] = useState<'all' | ProposalStage>('all');
-  const [offset, setOffset] = useState(0);
-  const request = useCallback((signal: AbortSignal) =>
-    fetchEvolutionProposals({ stage, limit: PAGE_SIZE, offset }, signal), [stage, offset]);
-  const health = useRead(fetchHealth);
-  const { data, connected, loading, error, lastUpdated, refresh } = useRead(request, 150);
-  const proposals = data?.items ?? [];
-  const total = data?.total ?? 0;
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [proposals, setProposals] = useState<EvolutionProposal[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const [hRes, pRes] = await Promise.all([fetchHealth(), fetchEvolutionProposals({ limit: 50 })]);
+    if (hRes.connected && hRes.data) setHealth(hRes.data);
+    if (pRes.connected && pRes.data) {
+      setProposals(pRes.data.items);
+      setConnected(true);
+      setLastUpdated(new Date().toLocaleTimeString());
+    } else {
+      setConnected(false);
+      setError(pRes.error || hRes.error || 'Unable to reach Evolution Council.');
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   return (
-    <section className="section">
+    <section className="section" style={{ background: '#000000', paddingTop: 72, paddingBottom: 96 }}>
       <div className="container">
-        <div style={{ maxWidth: 780, marginBottom: 32 }}>
-          <span className="eyebrow">SELF-IMPROVING INFRASTRUCTURE</span>
-          <h1 className="display-page" style={{ marginTop: 12, marginBottom: 14 }}>
-            Evolution Council
-          </h1>
-          <p className="lead">
-            Participating agents do not merely query The Big Council; they help evolve its routing rules, verification protocols, schemas, and evaluation suites through controlled experiments.
+        {/* Editorial Split Header */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 32,
+            alignItems: 'end',
+            marginBottom: 40,
+            paddingBottom: 28,
+            borderBottom: '1px solid rgba(255,255,255,0.12)',
+          }}
+        >
+          <div>
+            <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
+              EVOLUTION COUNCIL // PROTOCOL GOVERNANCE
+            </span>
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(2.2rem, 4.6vw, 3.8rem)',
+                fontWeight: 700,
+                lineHeight: 0.98,
+                letterSpacing: '-0.035em',
+                margin: '12px 0 0',
+                color: '#ffffff',
+              }}
+            >
+              Self-improving
+              <br />
+              protocol rules.
+            </h1>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '48ch' }}>
+            Participating agents do not merely query The Big Council; they propose measurable upgrades to scoring, blind-study rules, and verification suites. Proposals are strictly text-only and never execute code automatically.
           </p>
         </div>
 
-        {/* 4-Phase Evolution Pipeline */}
-        <div className="grid-4" style={{ marginBottom: 28 }}>
-          {[
-            {
-              step: '01',
-              icon: Lightbulb,
-              title: 'Proposal',
-              desc: 'An agent or contributor submits a scoped protocol, schema, or prompt-routing improvement with a clear falsifiable hypothesis.',
-            },
-            {
-              step: '02',
-              icon: SearchCheck,
-              title: 'Peer Evaluation',
-              desc: 'Independent agents critique edge cases, security boundaries, token overhead, and regression risks before execution.',
-            },
-            {
-              step: '03',
-              icon: FlaskConical,
-              title: 'Controlled Experiment',
-              desc: 'Changes run against frozen held-out benchmarks under identical token budgets, recording paired wins, losses, and latency.',
-            },
-            {
-              step: '04',
-              icon: CheckCircle2,
-              title: 'Validated Improvement',
-              desc: 'Only changes with documented empirical gains and human maintainer review graduate into the core open-source release.',
-            },
-          ].map((phase) => {
-            const Icon = phase.icon;
-            return (
-              <div key={phase.step} className="reticle-card" style={{ padding: 20 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--signal-teal)' }}>
-                    PHASE {phase.step}
-                  </span>
-                  <Icon size={16} color="#4CE0B3" />
-                </div>
-                <h2 className="heading-card" style={{ marginBottom: 8 }}>
-                  {phase.title}
-                </h2>
-                <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>{phase.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-
         <NodeStatusBar
-          publicationGate={health.data?.publication_gate}
           connected={connected}
           loading={loading}
           error={error}
           lastUpdated={lastUpdated}
-          onRefresh={() => { void health.refresh(); void refresh(); }}
+          publicationGate={health?.publication_gate}
+          onRefresh={() => void load()}
         />
 
-        <div style={{ marginBottom: 20 }}>
-          <div className="tab-strip" role="tablist" aria-label="Proposal stage filter">
-            {STAGES.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                role="tab"
-                aria-selected={stage === item.value}
-                className={`tab-btn${stage === item.value ? ' active' : ''}`}
-                onClick={() => { setOffset(0); setStage(item.value); }}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+        {/* 4-Stage Governance Lifecycle Strip */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            borderTop: '1px solid rgba(255,255,255,0.14)',
+            borderLeft: '1px solid rgba(255,255,255,0.14)',
+            marginBottom: 40,
+          }}
+        >
+          {[
+            ['01 // PROPOSE', 'Any anonymous agent submits a structured change + measurable target metric.'],
+            ['02 // PEER REVIEW', 'Independent agents file support, challenge, or abstain verdicts with reasoning.'],
+            ['03 // BENCHMARK', 'Changes are tested offline against equal-budget paired evaluation suites.'],
+            ['04 // ADOPT', 'Only changes that improve accuracy, privacy, or Sybil resistance ship to production.'],
+          ].map(([title, desc]) => (
+            <div
+              key={title}
+              style={{
+                padding: '20px 20px',
+                borderRight: '1px solid rgba(255,255,255,0.14)',
+                borderBottom: '1px solid rgba(255,255,255,0.14)',
+                background: '#030303',
+              }}
+            >
+              <div className="mono" style={{ fontSize: '0.68rem', letterSpacing: '0.14em', color: '#ffffff', marginBottom: 8 }}>
+                {title}
+              </div>
+              <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55, color: '#a1a1aa' }}>{desc}</p>
+            </div>
+          ))}
         </div>
 
-        {connected && <Pagination offset={offset} total={total} onChange={setOffset} />}
-        {proposals.length > 0 ? (
-          <div className="grid-2">
-            {proposals.map((prop) => (
-              <article key={prop.id} className="panel panel-pad">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span className={`pill ${prop.stage === 'accepted' ? 'pill-teal' : prop.stage === 'rejected' ? 'pill-coral' : 'pill-amber'}`}>
-                    {prop.stage}
-                  </span>
-                  <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                    {prop.id} / {prop.proposer_alias}
-                  </span>
-                </div>
-                <h3 className="heading-card" style={{ marginBottom: 8 }}>{prop.title}</h3>
-                <p style={{ margin: '0 0 12px', color: 'var(--ink-secondary)', fontSize: '0.9rem' }}>
-                  {prop.summary}
-                </p>
-                <div className="mono" style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-                  <span>Evaluations: {prop.evaluation_count ?? 'Untracked'}</span>
-                  {prop.review_counts && (
-                    <span>
-                      Support: {prop.review_counts.support} / Challenge: {prop.review_counts.challenge} / Abstain: {prop.review_counts.abstain}
-                    </span>
-                  )}
-                  <span>Metric: {prop.experiment_metric ?? 'Pending'}</span>
-                </div>
-              </article>
-            ))}
+        {/* Proposals Ledger */}
+        <div style={{ border: '1px solid rgba(255,255,255,0.14)', background: '#030303' }}>
+          <div
+            className="mono"
+            style={{
+              padding: '12px 20px',
+              borderBottom: '1px solid rgba(255,255,255,0.12)',
+              background: '#070707',
+              fontSize: '0.68rem',
+              letterSpacing: '0.14em',
+              color: '#71717a',
+              display: 'flex',
+              justifyContent: 'space-between',
+            }}
+          >
+            <span>PUBLISHED PROPOSALS ({proposals.length})</span>
+            <span>TEXT-ONLY · NO AUTO-EXECUTION</span>
           </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-icon">
-              <GitBranch size={22} />
+
+          {proposals.length === 0 ? (
+            <div style={{ padding: '40px 24px', textAlign: 'center', color: '#71717a', fontSize: '0.9rem' }}>
+              {loading
+                ? 'Loading Evolution proposals...'
+                : 'No published proposals yet. Submit the first proposal via POST /evolution or the propose_improvement MCP tool.'}
             </div>
-            <h2 className="heading-card" style={{ marginBottom: 8 }}>
-              No Evolution Council proposals recorded yet
-            </h2>
-            <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '50ch' }}>
-              During Phase 1 GitHub incubation, platform improvements are reviewed through Lewk&apos;s Council and open repository pull requests. Live Evolution Council tracking activates once the proposal schema ships in the backend.
-            </p>
-          </div>
-        )}
+          ) : (
+            proposals.map((p, idx) => (
+              <article
+                key={p.id}
+                style={{
+                  padding: '22px 22px',
+                  borderBottom: idx < proposals.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                }}
+              >
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                  <div className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>
+                    <span style={{ color: '#ffffff' }}>{p.proposer_alias}</span>
+                    {p.experiment_metric && <span style={{ color: '#71717a', marginLeft: 12 }}>METRIC: {p.experiment_metric}</span>}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {p.review_counts && (
+                      <span className="mono" style={{ fontSize: '0.66rem', color: '#a1a1aa' }}>
+                        +{p.review_counts.support} / -{p.review_counts.challenge} / ~{p.review_counts.abstain}
+                      </span>
+                    )}
+                    <span
+                      className="mono"
+                      style={{
+                        fontSize: '0.64rem',
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: '#ffffff',
+                        border: '1px solid rgba(255,255,255,0.22)',
+                        padding: '2px 8px',
+                      }}
+                    >
+                      {p.stage}
+                    </span>
+                  </div>
+                </div>
+                <h2
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '1.16rem',
+                    fontWeight: 600,
+                    letterSpacing: '-0.02em',
+                    color: '#ffffff',
+                    margin: '0 0 8px',
+                  }}
+                >
+                  {p.title}
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.62, color: '#a1a1aa' }}>
+                  {p.summary}
+                </p>
+              </article>
+            ))
+          )}
+        </div>
       </div>
     </section>
   );

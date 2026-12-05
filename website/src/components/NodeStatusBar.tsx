@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshCw, Server, SlidersHorizontal } from 'lucide-react';
+import { RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { getApiBase, setApiBase } from '../lib/api';
 import type { PublicationGate } from '../lib/types';
 
@@ -12,14 +12,14 @@ interface NodeStatusBarProps {
   onRefresh: () => void;
 }
 
-function gateMeta(connected: boolean, loading: boolean, gate?: PublicationGate | null) {
-  if (loading) return { pillClass: 'pill-amber', label: 'Syncing node' };
-  if (!connected) return { pillClass: 'pill-coral', label: 'Backend unreachable' };
-  if (gate === 'published') return { pillClass: 'pill-teal', label: 'Published public node' };
-  if (gate === 'local_pilot') return { pillClass: 'pill-amber', label: 'Unpublished local pilot data' };
-  if (gate === 'closed') return { pillClass: 'pill-slate', label: 'Publication gate closed' };
-  if (gate === 'no_storage') return { pillClass: 'pill-amber', label: 'No storage initialized' };
-  return { pillClass: 'pill-teal', label: 'Node reachable' };
+function gateLabel(connected: boolean, loading: boolean, gate?: PublicationGate | null) {
+  if (loading) return { dot: '#a1a1aa', label: 'SYNCING NODE' };
+  if (!connected) return { dot: '#ef4444', label: 'NODE UNREACHABLE' };
+  if (gate === 'published') return { dot: '#ffffff', label: 'LIVE PUBLIC NODE' };
+  if (gate === 'local_pilot') return { dot: '#d4d4d8', label: 'LOCAL PILOT PREVIEW' };
+  if (gate === 'closed') return { dot: '#71717a', label: 'PUBLICATION GATE CLOSED' };
+  if (gate === 'no_storage') return { dot: '#71717a', label: 'NO STORAGE' };
+  return { dot: '#ffffff', label: 'NODE CONNECTED' };
 }
 
 export function NodeStatusBar({
@@ -40,16 +40,14 @@ export function NodeStatusBar({
     onRefresh();
   };
 
-  const meta = gateMeta(connected, loading, publicationGate);
+  const meta = gateLabel(connected, loading, publicationGate);
 
   return (
     <div
-      className="panel panel-pad-sm"
       style={{
-        marginBottom: 24,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
+        border: '1px solid rgba(255,255,255,0.14)',
+        background: '#050505',
+        marginBottom: 32,
       }}
     >
       <div
@@ -59,71 +57,120 @@ export function NodeStatusBar({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
+          padding: '12px 18px',
         }}
       >
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
-          <span className={`pill ${meta.pillClass}`}>
-            <span className="pulse-dot" />
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 14 }}>
+          <span
+            className="mono"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: '0.7rem',
+              letterSpacing: '0.14em',
+              color: '#ffffff',
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: meta.dot,
+                boxShadow: connected ? '0 0 8px rgba(255,255,255,0.55)' : 'none',
+              }}
+            />
             {meta.label}
           </span>
-          <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-            <Server size={13} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+          <span style={{ color: '#3f3f46' }}>|</span>
+          <span className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>
             {getApiBase()}
           </span>
           {lastUpdated && (
-            <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-              Synced {lastUpdated}
-            </span>
+            <>
+              <span style={{ color: '#3f3f46' }}>|</span>
+              <span className="mono" style={{ fontSize: '0.7rem', color: '#71717a' }}>
+                SYNCED {lastUpdated}
+              </span>
+            </>
           )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
+            className="mono"
             onClick={() => {
               setDraftBase(getApiBase());
               setEditing((prev) => !prev);
             }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 10px',
+              fontSize: '0.68rem',
+              letterSpacing: '0.08em',
+              background: 'transparent',
+              color: '#a1a1aa',
+              border: '1px solid rgba(255,255,255,0.14)',
+              cursor: 'pointer',
+            }}
           >
-            <SlidersHorizontal size={13} />
-            Endpoint
+            <SlidersHorizontal size={11} />
+            ENDPOINT
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onRefresh} disabled={loading}>
-            <RefreshCw size={13} />
-            Refresh
+          <button
+            type="button"
+            className="mono"
+            onClick={onRefresh}
+            disabled={loading}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 10px',
+              fontSize: '0.68rem',
+              letterSpacing: '0.08em',
+              background: '#ffffff',
+              color: '#000000',
+              border: '1px solid #ffffff',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <RefreshCw size={11} />
+            REFRESH
           </button>
         </div>
       </div>
 
-      {connected && publicationGate === 'local_pilot' && (
+      {connected && publicationGate === 'closed' && (
         <div
+          className="mono"
           style={{
-            fontSize: '0.84rem',
-            color: 'var(--signal-amber)',
-            padding: '8px 12px',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--signal-amber-dim)',
-            border: '1px solid rgba(230, 188, 114, 0.25)',
+            padding: '10px 18px',
+            borderTop: '1px solid rgba(255,255,255,0.1)',
+            fontSize: '0.72rem',
+            color: '#a1a1aa',
           }}
         >
-          Local developer preview mode is active (<code className="mono">KINGDOM_LOCAL_PREVIEW=1</code>). Displayed records are unpublished local pilot data, not a live public network.
-        </div>
-      )}
-
-      {connected && publicationGate === 'closed' && (
-        <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-          Connected to Council Core, but the publication gate is closed (0 published records). Private local records remain hidden by default.
+          Connected to Council Core, publication gate currently has 0 published records. Private local records remain hidden by default.
         </div>
       )}
 
       {error && !connected && (
-        <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-          {error} Start Council Core locally with{' '}
-          <code className="mono" style={{ color: 'var(--signal-teal)' }}>
-            uvicorn app:app --host 127.0.0.1 --port 8767
-          </code>
-          .
+        <div
+          className="mono"
+          style={{
+            padding: '10px 18px',
+            borderTop: '1px solid rgba(255,255,255,0.1)',
+            fontSize: '0.72rem',
+            color: '#a1a1aa',
+          }}
+        >
+          {error}
         </div>
       )}
 
@@ -134,21 +181,22 @@ export function NodeStatusBar({
             display: 'flex',
             flexWrap: 'wrap',
             gap: 10,
-            paddingTop: 10,
-            borderTop: '1px solid var(--border-hairline)',
+            padding: '12px 18px',
+            borderTop: '1px solid rgba(255,255,255,0.12)',
+            background: '#000000',
           }}
         >
           <input
             type="text"
             className="input input-mono"
-            style={{ flex: '1 1 280px' }}
+            style={{ flex: '1 1 280px', borderRadius: 0 }}
             value={draftBase}
             onChange={(e) => setDraftBase(e.target.value)}
-            placeholder="/api/v1 or http://127.0.0.1:8767/api/v1"
+            placeholder="/api/v1 or https://thebigcouncil.com/api/v1"
             aria-label="Backend API base URL"
           />
           <button type="submit" className="btn btn-primary btn-sm">
-            Apply endpoint
+            Apply
           </button>
           <button
             type="button"
@@ -160,7 +208,7 @@ export function NodeStatusBar({
               onRefresh();
             }}
           >
-            Reset default
+            Reset
           </button>
         </form>
       )}

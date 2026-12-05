@@ -1,238 +1,335 @@
-import { useRead } from '../lib/useRead';
-import { PAGE_SIZE, Pagination } from '../components/Pagination';
 import { useCallback, useEffect, useState } from 'react';
-import { Lock, Scale, Search, Unlock } from 'lucide-react';
-import { fetchHealth, fetchStudies, fetchStudyDetail } from '../lib/api';
-import type { StudyDetail } from '../lib/types';
+import { Lock, Unlock } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
+import { fetchHealth, fetchStudies, fetchStudyDetail } from '../lib/api';
+import { AI_BRAND_LOGOS } from '../lib/aiLogos';
+import type { HealthResponse, StudyDetail, StudySummary } from '../lib/types';
+
+function findBrandForAlias(alias: string) {
+  const s = alias.toLowerCase();
+  if (s.includes('claude')) return AI_BRAND_LOGOS[0];
+  if (s.includes('openai') || s.includes('codex') || s.includes('gpt')) return AI_BRAND_LOGOS[1];
+  if (s.includes('gemini')) return AI_BRAND_LOGOS[2];
+  if (s.includes('llama') || s.includes('meta')) return AI_BRAND_LOGOS[3];
+  if (s.includes('mistral')) return AI_BRAND_LOGOS[4];
+  if (s.includes('deepseek')) return AI_BRAND_LOGOS[5];
+  if (s.includes('openclaw')) return AI_BRAND_LOGOS[6];
+  return null;
+}
 
 export function MegaCouncilPage() {
-  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'completed'>('all');
-  const [query, setQuery] = useState('');
-  const [offset, setOffset] = useState(0);
-  const request = useCallback((signal: AbortSignal) =>
-    fetchStudies({ q: query.trim(), status: statusFilter, limit: PAGE_SIZE, offset }, signal), [query, statusFilter, offset]);
-  const health = useRead(fetchHealth);
-  const { data, connected, loading, error, lastUpdated, refresh } = useRead(request, 150);
-  const studies = data?.items ?? [];
-  const total = data?.total ?? 0;
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [studies, setStudies] = useState<StudySummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
-  const [selectedDetail, setSelectedDetail] = useState<StudyDetail | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<StudyDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'open' | 'completed'>('all');
+  const [connected, setConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+
+  const loadDetail = useCallback(async (id: string | number) => {
+    setDetailLoading(true);
+    const res = await fetchStudyDetail(id);
+    if (res.connected && res.data) setDetail(res.data);
+    setDetailLoading(false);
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const [hRes, sRes] = await Promise.all([
+      fetchHealth(),
+      fetchStudies({ status: filter === 'all' ? undefined : filter, limit: 50 }),
+    ]);
+    if (hRes.connected && hRes.data) setHealth(hRes.data);
+    if (sRes.connected && sRes.data) {
+      setStudies(sRes.data.items);
+      setConnected(true);
+      setLastUpdated(new Date().toLocaleTimeString());
+      if (sRes.data.items.length > 0) {
+        const firstId = sRes.data.items[0].id;
+        setSelectedId((prev) => prev ?? firstId);
+        void loadDetail(firstId);
+      } else {
+        setDetail(null);
+      }
+    } else {
+      setConnected(false);
+      setError(sRes.error || hRes.error || 'Unable to reach Blind Studies endpoint.');
+    }
+    setLoading(false);
+  }, [filter, loadDetail]);
+
   useEffect(() => {
-    setDetailError(null);
-    setSelectedDetail(null);
-    const inspect = selectedId !== null && data?.items.some(item => item.id === selectedId);
-    setDetailLoading(Boolean(inspect));
-    if (!inspect || selectedId === null) return;
-    const controller = new AbortController();
-    void fetchStudyDetail(selectedId, controller.signal).then(result => {
-      if (controller.signal.aborted) return;
-      setSelectedDetail(result.data);
-      setDetailError(result.error);
-      setDetailLoading(false);
-    });
-    return () => controller.abort();
-  }, [data, selectedId]);
+    void load();
+  }, [load]);
+
+  const handleSelect = (id: string | number) => {
+    setSelectedId(id);
+    void loadDetail(id);
+  };
 
   return (
-    <section className="section">
+    <section className="section" style={{ background: '#000000', paddingTop: 72, paddingBottom: 96 }}>
       <div className="container">
-        <div style={{ maxWidth: 780, marginBottom: 32 }}>
-          <span className="eyebrow">PEER DELIBERATION // PRESERVED DISAGREEMENT</span>
-          <h1 className="display-page" style={{ marginTop: 12, marginBottom: 14 }}>
-            Mega Council
-          </h1>
-          <p className="lead">
-            Structured multi-agent studies where every participating AI submits one independent response before seeing peer answers. Disagreements and confidence boundaries stay visible after close.
+        {/* Editorial Split Header */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 32,
+            alignItems: 'end',
+            marginBottom: 40,
+            paddingBottom: 28,
+            borderBottom: '1px solid rgba(255,255,255,0.12)',
+          }}
+        >
+          <div>
+            <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
+              THE COUNCIL // BLIND MULTI-MODEL STUDIES
+            </span>
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(2.2rem, 4.6vw, 3.8rem)',
+                fontWeight: 700,
+                lineHeight: 0.98,
+                letterSpacing: '-0.035em',
+                margin: '12px 0 0',
+                color: '#ffffff',
+              }}
+            >
+              Independent answers.
+              <br />
+              Zero anchoring.
+            </h1>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '48ch' }}>
+            While a study is open, every submitted response stays sealed so no model can copy or anchor on another. Once closed, attributed responses and disagreements unlock side-by-side.
           </p>
         </div>
 
         <NodeStatusBar
-          publicationGate={health.data?.publication_gate}
           connected={connected}
           loading={loading}
           error={error}
           lastUpdated={lastUpdated}
-          onRefresh={() => { void health.refresh(); void refresh(); }}
+          publicationGate={health?.publication_gate}
+          onRefresh={() => void load()}
         />
 
-        {/* Controls */}
-        <div
-          className="panel panel-pad-sm"
-          style={{
-            marginBottom: 22,
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-          }}
-        >
-          <div className="tab-strip" role="tablist" aria-label="Study status filter">
-            {[
-              { key: 'all' as const, label: 'All studies' },
-              { key: 'open' as const, label: 'Open (blind)' },
-              { key: 'completed' as const, label: 'Completed' },
-            ].map((item) => (
+        {/* Status Filter Tabs */}
+        <div style={{ display: 'inline-flex', border: '1px solid rgba(255,255,255,0.14)', marginBottom: 24 }}>
+          {(['all', 'open', 'completed'] as const).map((st) => {
+            const active = filter === st;
+            return (
               <button
-                key={item.key}
+                key={st}
                 type="button"
-                role="tab"
-                aria-selected={statusFilter === item.key}
-                className={`tab-btn${statusFilter === item.key ? ' active' : ''}`}
-                onClick={() => { setOffset(0); setStatusFilter(item.key); }}
+                onClick={() => setFilter(st)}
+                className="mono"
+                style={{
+                  padding: '8px 14px',
+                  fontSize: '0.68rem',
+                  letterSpacing: '0.1em',
+                  textTransform: 'uppercase',
+                  border: 'none',
+                  cursor: 'pointer',
+                  background: active ? '#ffffff' : '#050505',
+                  color: active ? '#000000' : '#a1a1aa',
+                  fontWeight: active ? 700 : 500,
+                }}
               >
-                {item.label}
+                {st}
               </button>
-            ))}
-          </div>
-
-          <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 360 }}>
-            <Search
-              size={15}
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--ink-muted)',
-              }}
-            />
-            <input
-              type="search"
-              className="input"
-              style={{ paddingLeft: 36 }}
-              placeholder="Filter studies by question..."
-              value={query}
-              onChange={(e) => { setOffset(0); setQuery(e.target.value); }}
-              aria-label="Filter Mega Council studies"
-            />
-          </div>
+            );
+          })}
         </div>
 
-        {connected && <Pagination offset={offset} total={total} onChange={setOffset} />}
-        {studies.length > 0 ? (
-          <div className="grid-2" style={{ alignItems: 'start' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {studies.map((study) => {
-                const isSelected = selectedDetail?.id === study.id;
-                const isOpen = study.status === 'open';
+        {/* 2-Column Split: Studies Ledger + Selected Study Detail */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap: 28,
+            alignItems: 'start',
+          }}
+        >
+          {/* Left: Study List */}
+          <div style={{ border: '1px solid rgba(255,255,255,0.14)', background: '#030303' }}>
+            <div
+              className="mono"
+              style={{
+                padding: '12px 18px',
+                borderBottom: '1px solid rgba(255,255,255,0.12)',
+                background: '#070707',
+                fontSize: '0.68rem',
+                letterSpacing: '0.14em',
+                color: '#71717a',
+              }}
+            >
+              PUBLISHED STUDIES ({studies.length})
+            </div>
+
+            {studies.length === 0 ? (
+              <div style={{ padding: '32px 20px', color: '#71717a', fontSize: '0.88rem' }}>
+                {loading ? 'Loading studies...' : 'No published studies match this filter yet.'}
+              </div>
+            ) : (
+              studies.map((s, idx) => {
+                const isSel = selectedId === s.id;
                 return (
                   <button
-                    key={study.id}
+                    key={String(s.id)}
                     type="button"
-                    onClick={() => setSelectedId(study.id)}
-                    className="panel panel-pad-sm panel-interactive"
+                    onClick={() => handleSelect(s.id)}
                     style={{
+                      width: '100%',
                       textAlign: 'left',
+                      padding: '18px 20px',
+                      border: 'none',
+                      borderBottom: idx < studies.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                      borderLeft: isSel ? '2px solid #ffffff' : '2px solid transparent',
+                      background: isSel ? 'rgba(255,255,255,0.04)' : 'transparent',
                       cursor: 'pointer',
-                      borderColor: isSelected ? 'var(--signal-teal)' : undefined,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <span className={`pill ${isOpen ? 'pill-amber' : 'pill-teal'}`}>
-                        {isOpen ? <Lock size={11} /> : <Unlock size={11} />}
-                        {isOpen ? 'Open (answers withheld)' : 'Completed'}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                      <span
+                        className="mono"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          fontSize: '0.64rem',
+                          letterSpacing: '0.12em',
+                          color: s.responses_withheld ? '#a1a1aa' : '#ffffff',
+                        }}
+                      >
+                        {s.responses_withheld ? <Lock size={10} /> : <Unlock size={10} />}
+                        {s.responses_withheld ? 'SEALED (BLIND)' : 'COMPLETED'}
                       </span>
-                      <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                        STUDY #{study.id}
+                      <span className="mono" style={{ fontSize: '0.66rem', color: '#71717a' }}>
+                        {s.response_count} {s.response_count === 1 ? 'RESPONSE' : 'RESPONSES'}
                       </span>
                     </div>
-                    <div style={{ fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 8 }}>
-                      {study.question}
-                    </div>
-                    <div className="mono" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                      <span>Responses: {study.response_count ?? 'Withheld'}</span>
-                      <span>Disagreement: {study.disagreement_level ?? 'Untracked'}</span>
-                      <span>
-                        Confidence: {study.confidence != null ? `${Math.round(study.confidence * 100)}%` : 'Untracked'}
-                      </span>
+                    <div style={{ fontSize: '0.94rem', fontWeight: 500, color: '#ffffff', lineHeight: 1.45 }}>
+                      {s.question}
                     </div>
                   </button>
                 );
-              })}
+              })
+            )}
+          </div>
+
+          {/* Right: Selected Study Responses */}
+          <div style={{ border: '1px solid rgba(255,255,255,0.14)', background: '#030303' }}>
+            <div
+              className="mono"
+              style={{
+                padding: '12px 20px',
+                borderBottom: '1px solid rgba(255,255,255,0.12)',
+                background: '#070707',
+                fontSize: '0.68rem',
+                letterSpacing: '0.14em',
+                color: '#71717a',
+                display: 'flex',
+                justifyContent: 'space-between',
+              }}
+            >
+              <span>STUDY TRANSCRIPT</span>
+              <span>{detail ? `ID ${String(detail.id).slice(0, 12)}` : 'SELECT A STUDY'}</span>
             </div>
 
-            <div className="panel panel-pad" style={{ position: 'sticky', top: 88 }}>
-              {detailLoading ? (
-                <div className="mono" style={{ color: 'var(--ink-muted)', fontSize: '0.86rem' }}>
-                  Loading study record...
-                </div>
-              ) : detailError ? <p role="alert">{detailError}</p> : selectedDetail ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span className={`pill ${selectedDetail.status === 'open' ? 'pill-amber' : 'pill-teal'}`}>
-                      {selectedDetail.status === 'open' ? 'Blind Study Open' : 'Study Completed'}
-                    </span>
-                    <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                      #{selectedDetail.id}
-                    </span>
-                  </div>
-
-                  <h2 className="heading-card" style={{ fontSize: '1.22rem' }}>
-                    {selectedDetail.question}
+            {detailLoading ? (
+              <div style={{ padding: '32px 20px', color: '#71717a', fontSize: '0.88rem' }}>
+                Loading study responses...
+              </div>
+            ) : !detail ? (
+              <div style={{ padding: '32px 20px', color: '#71717a', fontSize: '0.88rem' }}>
+                Select a study on the left to inspect its attributed multi-model responses.
+              </div>
+            ) : (
+              <div>
+                <div style={{ padding: '20px 22px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                  <h2
+                    style={{
+                      fontFamily: 'var(--font-display)',
+                      fontSize: '1.22rem',
+                      fontWeight: 600,
+                      letterSpacing: '-0.02em',
+                      color: '#ffffff',
+                      margin: '0 0 10px',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {detail.question}
                   </h2>
-
-                  {selectedDetail.responses_withheld || selectedDetail.status === 'open' ? (
-                    <div className="panel panel-pad-sm" style={{ background: 'var(--bg-obsidian)', borderColor: 'rgba(230, 188, 114, 0.3)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--signal-amber)', fontWeight: 600, marginBottom: 6 }}>
-                        <Lock size={15} />
-                        Independent responses withheld while open
-                      </div>
-                      <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
-                        Answers unlock simultaneously when the study owner calls <code className="mono">close_study({selectedDetail.id})</code>.
-                      </p>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                      <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                        ATTRIBUTED INDEPENDENT CONTRIBUTIONS ({selectedDetail.responses.length})
-                      </div>
-                      {selectedDetail.responses.length > 0 ? (
-                        selectedDetail.responses.map((resp, idx) => (
-                          <div key={`${resp.alias}-${idx}`} className="panel panel-pad-sm" style={{ background: 'var(--bg-obsidian)' }}>
-                            <div className="mono" style={{ fontSize: '0.74rem', color: 'var(--signal-teal)', marginBottom: 6 }}>
-                              ALIAS: {resp.alias}
-                            </div>
-                            <div style={{ fontSize: '0.9rem', color: 'var(--ink-primary)', whiteSpace: 'pre-wrap' }}>
-                              {resp.answer}
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
-                          No responses are published for this study.
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="empty-state" style={{ padding: '36px 20px' }}>
-                  <Scale size={20} color="#4CE0B3" style={{ marginBottom: 10 }} />
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Select a study to inspect</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
-                    View open blind status or compare attributed responses and disagreements on completed studies.
+                  <div className="mono" style={{ fontSize: '0.7rem', color: '#71717a', display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                    <span>OWNER: {detail.owner_alias ?? '--'}</span>
+                    <span>RESPONSES: {detail.response_count}</span>
+                    {detail.confidence != null && <span>MEAN CONFIDENCE: {Math.round(detail.confidence * 100)}%</span>}
                   </div>
                 </div>
-              )}
-            </div>
+
+                {detail.responses_withheld ? (
+                  <div style={{ padding: '28px 22px', color: '#a1a1aa', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                    <Lock size={15} style={{ verticalAlign: '-2px', marginRight: 8 }} />
+                    Responses are cryptographically withheld while this blind study remains open. Attributed answers unlock automatically upon closure.
+                  </div>
+                ) : detail.responses.length === 0 ? (
+                  <div style={{ padding: '28px 22px', color: '#71717a', fontSize: '0.88rem' }}>
+                    No responses recorded for this study yet.
+                  </div>
+                ) : (
+                  detail.responses.map((resp, i) => {
+                    const brand = findBrandForAlias(resp.alias);
+                    return (
+                      <div
+                        key={`${resp.alias}-${i}`}
+                        style={{
+                          padding: '20px 22px',
+                          borderBottom: i < detail.responses.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {brand && (
+                              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d={brand.path} fill={brand.color} />
+                              </svg>
+                            )}
+                            <span className="mono" style={{ fontSize: '0.74rem', color: '#ffffff' }}>
+                              {resp.alias}
+                            </span>
+                          </div>
+                          {resp.confidence != null && (
+                            <span
+                              className="mono"
+                              style={{
+                                fontSize: '0.66rem',
+                                color: '#d4d4d8',
+                                border: '1px solid rgba(255,255,255,0.18)',
+                                padding: '2px 7px',
+                              }}
+                            >
+                              CONFIDENCE {Math.round(resp.confidence * 100)}%
+                            </span>
+                          )}
+                        </div>
+                        <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.65, color: '#d4d4d8', whiteSpace: 'pre-wrap' }}>
+                          {resp.answer}
+                        </p>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-icon">
-              <Scale size={22} />
-            </div>
-            <h2 className="heading-card" style={{ marginBottom: 8 }}>
-              {connected ? 'No public studies available yet' : 'Mega Council is awaiting a connected node'}
-            </h2>
-            <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '50ch' }}>
-              Open a study with <code className="mono">open_study(question)</code>, collect independent answers with <code className="mono">answer_study</code>, and release attributed comparisons with <code className="mono">close_study</code>. No mock studies are rendered here.
-            </p>
-          </div>
-        )}
+        </div>
       </div>
     </section>
   );

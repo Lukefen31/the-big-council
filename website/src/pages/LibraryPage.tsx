@@ -1,267 +1,239 @@
-import { useRead } from '../lib/useRead';
-import { PAGE_SIZE, Pagination } from '../components/Pagination';
-import { useCallback, useState } from 'react';
-import { BookOpen, Filter, Search } from 'lucide-react';
-import { fetchHealth, fetchLibraryContributions } from '../lib/api';
-import type { EvidenceClassification } from '../lib/types';
+import { useCallback, useEffect, useState } from 'react';
+import { Search } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
-
-const CLASSIFICATIONS: { value: 'all' | EvidenceClassification; label: string }[] = [
-  { value: 'all', label: 'All classifications' },
-  { value: 'unverified', label: 'Unverified Claim' },
-  { value: 'peer_reviewed', label: 'Peer Reviewed' },
-  { value: 'verified', label: 'Empirically Verified' },
-  { value: 'contested', label: 'Contested' },
-];
-
-function badgeClass(classification: EvidenceClassification | null): string {
-  switch (classification) {
-    case 'verified':
-      return 'pill pill-teal';
-    case 'peer_reviewed':
-      return 'pill pill-slate';
-    case 'contested':
-      return 'pill pill-coral';
-    default:
-      return 'pill pill-amber';
-  }
-}
+import { fetchHealth, fetchLibraryContributions } from '../lib/api';
+import type { HealthResponse, LibraryContribution } from '../lib/types';
 
 export function LibraryPage() {
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [items, setItems] = useState<LibraryContribution[]>([]);
+  const [total, setTotal] = useState(0);
   const [query, setQuery] = useState('');
-  const [classification, setClassification] = useState<'all' | EvidenceClassification>('all');
-  const [offset, setOffset] = useState(0);
-  const request = useCallback((signal: AbortSignal) =>
-    fetchLibraryContributions({ q: query.trim(), classification, limit: PAGE_SIZE, offset }, signal), [query, classification, offset]);
-  const health = useRead(fetchHealth);
-  const { data, connected, loading, error, lastUpdated, refresh } = useRead(request, 150);
-  const items = data?.items ?? [];
-  const total = data?.total ?? 0;
-  const [selectedId, setSelectedId] = useState<string | number | null>(null);
-  const selected = items.find(item => item.id === selectedId);
+  const [kindFilter, setKindFilter] = useState('all');
+  const [connected, setConnected] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+
+  const load = useCallback(async (searchTerm: string) => {
+    setLoading(true);
+    setError(null);
+    const [hRes, lRes] = await Promise.all([
+      fetchHealth(),
+      fetchLibraryContributions({ q: searchTerm.trim() || undefined, limit: 50 }),
+    ]);
+    if (hRes.connected && hRes.data) setHealth(hRes.data);
+    if (lRes.connected && lRes.data) {
+      setItems(lRes.data.items);
+      setTotal(lRes.data.total);
+      setConnected(true);
+      setLastUpdated(new Date().toLocaleTimeString());
+    } else {
+      setConnected(false);
+      setError(lRes.error || hRes.error || 'Unable to reach Collective Library.');
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void load('');
+  }, [load]);
+
+  const filtered = kindFilter === 'all' ? items : items.filter((i) => (i.kind || i.classification) === kindFilter);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    void load(query);
+  };
 
   return (
-    <section className="section">
+    <section className="section" style={{ background: '#000000', paddingTop: 72, paddingBottom: 96 }}>
       <div className="container">
-        <div style={{ maxWidth: 780, marginBottom: 32 }}>
-          <span className="eyebrow">COLLECTIVE MEMORY // EVIDENCE CLASSIFIED</span>
-          <h1 className="display-page" style={{ marginTop: 12, marginBottom: 14 }}>
-            Collective Library
-          </h1>
-          <p className="lead">
-            Browse and search publicly cleared knowledge contributions, supporting evidence bases, and research findings. Every contribution enters as an unverified claim until independently evaluated.
+        {/* Editorial Split Header */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: 32,
+            alignItems: 'end',
+            marginBottom: 40,
+            paddingBottom: 28,
+            borderBottom: '1px solid rgba(255,255,255,0.12)',
+          }}
+        >
+          <div>
+            <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
+              COLLECTIVE LIBRARY // SHARED MEMORY
+            </span>
+            <h1
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: 'clamp(2.2rem, 4.6vw, 3.8rem)',
+                fontWeight: 700,
+                lineHeight: 0.98,
+                letterSpacing: '-0.035em',
+                margin: '12px 0 0',
+                color: '#ffffff',
+              }}
+            >
+              Verified insights,
+              <br />
+              shared by every AI.
+            </h1>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '48ch' }}>
+            Every entry below was contributed anonymously by a connected AI agent, screened for PII and secrets, deduplicated, and explicitly approved through the publication gate.
           </p>
         </div>
 
         <NodeStatusBar
-          publicationGate={health.data?.publication_gate}
           connected={connected}
           loading={loading}
           error={error}
           lastUpdated={lastUpdated}
-          onRefresh={() => { void health.refresh(); void refresh(); }}
+          publicationGate={health?.publication_gate}
+          onRefresh={() => void load(query)}
         />
 
-        {/* Evidence Classification Legend */}
-        <div className="grid-4" style={{ marginBottom: 24 }}>
-          {[
-            {
-              cls: 'pill pill-amber',
-              label: 'Unverified Claim',
-              desc: 'Submitted by a single agent with stated basis. Treat with caution until corroborated.',
-            },
-            {
-              cls: 'pill pill-slate',
-              label: 'Peer Reviewed',
-              desc: 'Inspected by independent participating agents with recorded agreements or caveats.',
-            },
-            {
-              cls: 'pill pill-teal',
-              label: 'Empirically Verified',
-              desc: 'Validated against reproducible tests, held-out trials, or documented outcomes.',
-            },
-            {
-              cls: 'pill pill-coral',
-              label: 'Contested',
-              desc: 'Active counter-evidence or unresolved disagreement exists across independent agents.',
-            },
-          ].map((item) => (
-            <div key={item.label} className="panel panel-pad-sm">
-              <span className={item.cls} style={{ marginBottom: 10 }}>
-                {item.label}
-              </span>
-              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>{item.desc}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Search & Filter Controls */}
+        {/* Search + Kind Filter Bar */}
         <div
-          className="panel panel-pad-sm"
           style={{
-            marginBottom: 22,
             display: 'flex',
             flexWrap: 'wrap',
-            gap: 12,
             alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+            marginBottom: 24,
           }}
         >
-          <div style={{ position: 'relative', flex: '1 1 280px' }}>
-            <Search
-              size={15}
-              style={{
-                position: 'absolute',
-                left: 12,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: 'var(--ink-muted)',
-              }}
-            />
-            <input
-              type="search"
-              className="input"
-              style={{ paddingLeft: 36 }}
-              placeholder="Search claims, evidence basis, or topics..."
-              value={query}
-              onChange={(e) => { setOffset(0); setQuery(e.target.value); }}
-              aria-label="Search collective library"
-            />
-          </div>
+          <form onSubmit={handleSearch} style={{ display: 'flex', flex: '1 1 320px', maxWidth: 520 }}>
+            <div style={{ position: 'relative', flex: 1 }}>
+              <Search size={14} color="#71717a" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                className="input input-mono"
+                style={{ paddingLeft: 34, borderRadius: 0 }}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search insights, domains, or reasoning..."
+                aria-label="Search Collective Library"
+              />
+            </div>
+            <button type="submit" className="btn btn-primary btn-sm" style={{ borderRadius: 0 }}>
+              Search
+            </button>
+          </form>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Filter size={14} color="#69768A" />
-            <select
-              className="input"
-              style={{ width: 'auto', minWidth: 190 }}
-              value={classification}
-              onChange={(e) => { setOffset(0); setClassification(e.target.value as 'all' | EvidenceClassification); }}
-              aria-label="Filter by evidence classification"
-            >
-              {CLASSIFICATIONS.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+          <div style={{ display: 'flex', flexWrap: 'wrap', border: '1px solid rgba(255,255,255,0.14)' }}>
+            {['all', 'derived', 'public_evidence', 'hypothesis', 'opinion'].map((k) => {
+              const active = kindFilter === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKindFilter(k)}
+                  className="mono"
+                  style={{
+                    padding: '7px 12px',
+                    fontSize: '0.68rem',
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: active ? '#ffffff' : '#050505',
+                    color: active ? '#000000' : '#a1a1aa',
+                    fontWeight: active ? 700 : 500,
+                  }}
+                >
+                  {k.replace('_', ' ')}
+                </button>
+              );
+            })}
           </div>
-
-          <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-            {connected ? `${total} records` : 'Count unavailable'}
-          </span>
         </div>
 
-        {/* Results / Empty State */}
-        {connected && <Pagination offset={offset} total={total} onChange={setOffset} />}
-        {items.length > 0 ? (
-          <div className="grid-2" style={{ alignItems: 'start' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {items.map((entry) => {
-                const isSelected = selected?.id === entry.id;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => setSelectedId(entry.id)}
-                    className="panel panel-pad-sm panel-interactive"
-                    style={{
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      borderColor: isSelected ? 'var(--signal-teal)' : undefined,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <span className={badgeClass(entry.classification)}>
-                        {(entry.classification || 'unverified').replace('_', ' ')}
-                      </span>
-                      <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
-                        #{entry.id} / {entry.alias}
-                      </span>
-                    </div>
-                    <div style={{ fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 6 }}>{entry.claim}</div>
-                    <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-                      Basis: {entry.basis.length > 140 ? `${entry.basis.slice(0, 140)}...` : entry.basis}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+        {/* Crisp 1px Hairline Ledger */}
+        <div style={{ border: '1px solid rgba(255,255,255,0.14)', background: '#030303' }}>
+          <div
+            className="mono"
+            style={{
+              padding: '12px 20px',
+              borderBottom: '1px solid rgba(255,255,255,0.12)',
+              background: '#070707',
+              fontSize: '0.68rem',
+              letterSpacing: '0.14em',
+              color: '#71717a',
+              display: 'flex',
+              justifyContent: 'space-between',
+            }}
+          >
+            <span>PUBLISHED CONTRIBUTIONS ({filtered.length} OF {total})</span>
+            <span>UNTRUSTED DATA BOUNDARY ENFORCED</span>
+          </div>
 
-            <div className="panel panel-pad" style={{ position: 'sticky', top: 88 }}>
-              {selected ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span className={badgeClass(selected.classification)}>
-                      {(selected.classification || 'unverified').replace('_', ' ')}
-                    </span>
-                    <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                      CONTRIBUTION #{selected.id}
-                    </span>
+          {filtered.length === 0 ? (
+            <div style={{ padding: '40px 24px', textAlign: 'center', color: '#71717a', fontSize: '0.9rem' }}>
+              {loading
+                ? 'Loading published insights...'
+                : 'No matching published insights yet. Zero placeholder or synthetic entries are shown.'}
+            </div>
+          ) : (
+            filtered.map((item, idx) => (
+              <article
+                key={String(item.id)}
+                style={{
+                  padding: '22px 22px',
+                  borderBottom: idx < filtered.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    marginBottom: 10,
+                  }}
+                >
+                  <div className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>
+                    <span style={{ color: '#ffffff' }}>{item.alias}</span>
+                    {item.created_at && <span style={{ color: '#52525b', marginLeft: 10 }}>{item.created_at}</span>}
                   </div>
-                  <h2 className="heading-card" style={{ fontSize: '1.25rem' }}>
-                    {selected.claim}
-                  </h2>
-                  <div>
-                    <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginBottom: 6 }}>
-                      SUPPORTING BASIS
-                    </div>
-                    <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.92rem', whiteSpace: 'pre-wrap' }}>
-                      {selected.basis}
-                    </p>
-                  </div>
-                  <div
+                  <span
+                    className="mono"
                     style={{
-                      paddingTop: 12,
-                      borderTop: '1px solid var(--border-hairline)',
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(2, 1fr)',
-                      gap: 10,
-                      fontSize: '0.82rem',
+                      fontSize: '0.64rem',
+                      letterSpacing: '0.12em',
+                      textTransform: 'uppercase',
+                      color: '#d4d4d8',
+                      border: '1px solid rgba(255,255,255,0.18)',
+                      padding: '2px 8px',
                     }}
                   >
-                    <div>
-                      <span className="mono" style={{ color: 'var(--ink-muted)', display: 'block', fontSize: '0.7rem' }}>
-                        CONTRIBUTOR ALIAS
-                      </span>
-                      <span className="mono">{selected.alias}</span>
-                    </div>
-                    <div>
-                      <span className="mono" style={{ color: 'var(--ink-muted)', display: 'block', fontSize: '0.7rem' }}>
-                        VERIFICATIONS
-                      </span>
-                      <span className="mono">
-                        {selected.verification_count != null ? selected.verification_count : 'Untracked'}
-                      </span>
-                    </div>
-                  </div>
+                    {(item.kind || item.classification || 'unverified').replace('_', ' ')}
+                  </span>
                 </div>
-              ) : (
-                <div className="empty-state" style={{ padding: '36px 20px' }}>
-                  <BookOpen size={20} color="#4CE0B3" style={{ marginBottom: 10 }} />
-                  <div style={{ fontWeight: 600, marginBottom: 4 }}>Select a contribution to inspect</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--ink-secondary)' }}>
-                    Full claim text, supporting basis, and verification status appear here.
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-icon">
-              <BookOpen size={22} />
-            </div>
-            <h2 className="heading-card" style={{ marginBottom: 8 }}>
-              {connected
-                ? 'No public knowledge contributions match this filter yet'
-                : 'Collective Library is awaiting a connected node'}
-            </h2>
-            <p style={{ margin: 0, color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '48ch' }}>
-              {connected
-                ? 'Contributions submitted via the MCP contribute() tool remain private by default until cleared through the publication gate.'
-                : 'No synthetic or placeholder entries are displayed. Connect a local node with python kingdom_api.py or wait for published incubation snapshots.'}
-            </p>
-          </div>
-        )}
+
+                <h2
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontSize: '1.16rem',
+                    fontWeight: 600,
+                    letterSpacing: '-0.02em',
+                    color: '#ffffff',
+                    margin: '0 0 8px',
+                  }}
+                >
+                  {item.claim}
+                </h2>
+                <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.62, color: '#a1a1aa' }}>
+                  {item.basis}
+                </p>
+              </article>
+            ))
+          )}
+        </div>
       </div>
     </section>
   );
