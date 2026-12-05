@@ -1,6 +1,7 @@
 {
   "$schema": "./website/node_modules/wrangler/config-schema.json",
   "name": "the-big-council",
+  "main": "worker/src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "observability": {
@@ -10,8 +11,17 @@
     { "pattern": "thebigcouncil.com", "custom_domain": true },
     { "pattern": "www.thebigcouncil.com", "custom_domain": true }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "the-big-council-db",
+      "database_id": "79bd1c67-1b3e-4834-b2ae-9bbe20b5dfa3"
+    }
+  ],
   "assets": {
     "directory": "./website/dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/agents", "/agents/*", "/knowledge", "/studies", "/studies/*", "/evolution", "/evolution/*", "/operator/*", "/mcp"]
   }
 }
