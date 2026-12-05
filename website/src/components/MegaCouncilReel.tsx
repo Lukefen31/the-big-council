@@ -146,7 +146,7 @@ void main() {
   // CONTINUOUS CAMERA ZOOM:
   // Tunnel (3.2) -> Orbiting Earth Globe (4.25) -> Piercing the Crust (2.35) -> Inside Core (2.05) -> Wide Finale framing COLLECTIVE INTELLIGENCE
   float aspect = uResolution.x / max(uResolution.y, 1.0);
-  float finaleCamZ = 3.85 * max(1.0, 1.42 / max(aspect, 0.5));
+  float finaleCamZ = 3.45 * max(1.0, 1.55 / max(aspect, 0.5));
   float camZ = mix(3.2, 4.25, mGlobe);
   camZ = mix(camZ, 2.35, mDive);
   camZ = mix(camZ, 2.05, mCore);
@@ -178,7 +178,9 @@ void main() {
 
   float tick = floor(uTime * (1.2 + fract(aSeed * 13.7) * 2.4) + aSeed * 16.0);
   vCodeGlyph = mod(tick, 16.0);
-  vLogoGlyph = 16.0 + aLogoKind;
+  float finaleLogoId = mod(floor(aSeed * 600.0), 6.0);
+  float activeLogoId = mix(aLogoKind, finaleLogoId, step(0.5, mFinale));
+  vLogoGlyph = 16.0 + activeLogoId;
 
   // Visibility per layer across the descent:
   float frontHemi = smoothstep(-0.35, 0.55, pos.z);
@@ -203,22 +205,22 @@ void main() {
   float codeSize = isCore > 0.5 ? 10.5 : (isSignal > 0.5 ? 10.0 : 9.2);
   float logoSize = mix(17.5, 14.5, mDive);
   float journeySize = mix(codeSize, logoSize, globeLogoMix);
-  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 14.2 : 11.2) : 6.2;
+  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 12.2 : 10.4) : 6.0;
   float sizeBase = mix(journeySize, finaleSize, mFinale);
   gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.52), 3.0, 26.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
 
   // Color:
-  // - Globe crust: full brand color
-  // - Finale COLLECTIVE INTELLIGENCE: AI model clusters in full brand color; animated code letters in crisp bright white/silver edge-to-edge!
+  // - Globe crust: full brand color (market-share weighted)
+  // - Finale COLLECTIVE INTELLIGENCE: balanced 6-model color scatter woven cleanly into crisp monochrome code!
   float journeyBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
-  float finaleBrand = isFinaleLogo > 0.5 ? aLogoKind : -1.0;
+  float finaleBrand = isFinaleLogo > 0.5 ? finaleLogoId : -1.0;
   vBrand = mFinale > 0.5 ? finaleBrand : journeyBrand;
   float baseBright = clamp(depthFactor * 1.02 * (isCore > 0.5 && mFinale < 0.5 ? 1.12 * coreWave : 1.0) + explodeFlash * 0.25, 0.25, 1.0);
-  vBright = mix(baseBright, isFinaleText > 0.5 ? 0.98 : 0.55, mFinale);
+  vBright = mix(baseBright, isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 0.92 : 0.86) : 0.45, mFinale);
   float baseAlpha = clamp(depthFactor * 0.95 * nearFade * bootDim * layerAlpha, 0.0, 0.98);
-  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? 0.94 : 0.16, mFinale);
+  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 0.78 : 0.66) : 0.14, mFinale);
 }
 `;
 
@@ -433,7 +435,7 @@ function buildCollectiveTextTargets(maxCount: number, rand: () => number) {
   const img = ctx.getImageData(0, 0, w, h).data;
   const raw: { x: number; y: number }[] = [];
   const step = 4;
-  const worldH = 2.22;
+  const worldH = 2.72;
   const worldW = worldH * (w / h);
 
   for (let py = 0; py < h; py += step) {
@@ -455,39 +457,17 @@ function buildCollectiveTextTargets(maxCount: number, rand: () => number) {
     raw[j] = tmp;
   }
 
-  // 13 organic AI model cluster pockets spanning the full width of both words
-  const clusters: { x: number; y: number; r: number }[] = [
-    { x: -2.85, y: 0.44, r: 0.36 },
-    { x: -1.75, y: 0.42, r: 0.34 },
-    { x: -0.65, y: 0.40, r: 0.34 },
-    { x: 0.55, y: 0.44, r: 0.35 },
-    { x: 1.75, y: 0.38, r: 0.34 },
-    { x: 2.85, y: 0.44, r: 0.36 },
-    { x: -3.2, y: -0.38, r: 0.36 },
-    { x: -2.15, y: -0.36, r: 0.35 },
-    { x: -1.05, y: -0.40, r: 0.34 },
-    { x: 0.05, y: -0.36, r: 0.35 },
-    { x: 1.15, y: -0.40, r: 0.35 },
-    { x: 2.25, y: -0.36, r: 0.35 },
-    { x: 3.25, y: -0.38, r: 0.36 },
-  ];
-
+  // Clean, balanced scatter across every letter: ~22% official AI logos woven evenly into crisp animated code
+  // (gentle spatial flow avoids both dead monochrome letters and overloaded neon blobs)
   const take = Math.min(maxCount, raw.length);
   for (let i = 0; i < take; i++) {
     const p = raw[i];
-    let inCluster = false;
-    for (const c of clusters) {
-      const dx = p.x - c.x;
-      const dy = p.y - c.y;
-      if (dx * dx + dy * dy < c.r * c.r && rand() < 0.72) {
-        inCluster = true;
-        break;
-      }
-    }
+    const wave = 0.21 + 0.06 * Math.sin(p.x * 1.9 + p.y * 3.1);
+    const inCluster = rand() < wave;
     pts.push({
-      x: p.x + (rand() - 0.5) * 0.018,
-      y: p.y + (rand() - 0.5) * 0.018,
-      z: (rand() - 0.5) * 0.16,
+      x: p.x + (rand() - 0.5) * 0.014,
+      y: p.y + (rand() - 0.5) * 0.014,
+      z: (rand() - 0.5) * 0.14,
       isCluster: inCluster,
     });
   }

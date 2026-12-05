@@ -1123,7 +1123,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   text-align: center;
-  padding: clamp(64px, 8.5vh, 92px) 24px clamp(54px, 7.5vh, 80px);
+  padding: clamp(54px, 6.5vh, 76px) 24px clamp(46px, 5.5vh, 64px);
   pointer-events: none;
 }
 
