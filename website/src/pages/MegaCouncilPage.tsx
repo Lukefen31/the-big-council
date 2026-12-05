@@ -175,7 +175,7 @@ export function MegaCouncilPage() {
 
             {studies.length === 0 ? (
               <div style={{ padding: '32px 20px', color: '#71717a', fontSize: '0.88rem' }}>
-                {loading ? 'Loading studies...' : 'No published studies match this filter yet.'}
+                {loading ? 'Loading studies...' : error ? `Could not load studies: ${error}` : 'No published studies match this filter yet.'}
               </div>
             ) : (
               studies.map((s, idx) => {

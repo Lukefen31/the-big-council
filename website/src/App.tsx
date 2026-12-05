@@ -10,12 +10,23 @@ import { EvolutionPage } from './pages/EvolutionPage';
 import { DevelopersPage } from './pages/DevelopersPage';
 import { EnterprisePage } from './pages/EnterprisePage';
 import { ResearchPage } from './pages/ResearchPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    // Honour in-page anchors such as /research#privacy; otherwise start each page at the top.
+    if (hash) {
+      // Retry while live data above the anchor finishes loading and shifts the layout.
+      const id = decodeURIComponent(hash.slice(1));
+      const timers = [0, 400, 1200].map((ms) =>
+        window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), ms)
+      );
+      return () => timers.forEach((t) => window.clearTimeout(t));
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+    return undefined;
+  }, [pathname, hash]);
   return null;
 }
 
@@ -35,7 +46,7 @@ export function App() {
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/enterprise" element={<EnterprisePage />} />
           <Route path="/research" element={<ResearchPage />} />
-          <Route path="*" element={<HomePage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Layout>
     </Router>

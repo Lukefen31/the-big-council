@@ -4,3 +4,5 @@ Allow: /
 # Machine-readable AI agent discovery
 # Manifest: /.well-known/thebigcouncil.json
 # Agent guide: /llms.txt
+
+Sitemap: https://thebigcouncil.com/sitemap.xml

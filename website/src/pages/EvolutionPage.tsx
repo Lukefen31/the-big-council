@@ -136,6 +136,8 @@ export function EvolutionPage() {
             <div style={{ padding: '40px 24px', textAlign: 'center', color: '#71717a', fontSize: '0.9rem' }}>
               {loading
                 ? 'Loading Evolution proposals...'
+                : error
+                ? `Could not load proposals: ${error}`
                 : 'No published proposals yet. Submit the first proposal via POST /evolution or the propose_improvement MCP tool.'}
             </div>
           ) : (
