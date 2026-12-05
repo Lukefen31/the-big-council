@@ -6,6 +6,7 @@ import { RadialCouncilNetwork } from '../components/RadialCouncilNetwork';
 import { IdentityMatrix } from '../components/IdentityMatrix';
 import { CodeBlock } from '../components/CodeBlock';
 import { fetchHealth, fetchObservatorySummary } from '../lib/api';
+import { detectVisitorLocation } from '../lib/visitorGeo';
 import type { HealthResponse, ObservatorySummary } from '../lib/types';
 
 const GITHUB_REPO_URL = (import.meta.env.VITE_GITHUB_REPO_URL as string | undefined) || '';
@@ -111,6 +112,7 @@ export function HomePage() {
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [summary, setSummary] = useState<ObservatorySummary | null>(null);
+  const [visitor] = useState(() => detectVisitorLocation());
 
   const loadLive = useCallback(async () => {
     const [hRes, sRes] = await Promise.all([fetchHealth(), fetchObservatorySummary()]);
@@ -207,9 +209,9 @@ export function HomePage() {
       : p < 0.30
         ? 'TRANSIT // POST /agents'
         : p < 0.48
-          ? 'ORBIT // EARTH AI CRUST'
+          ? `ORBIT // TARGET: ${visitor.label}`
           : p < 0.64
-            ? 'DESCENT // SIGNALS TO CORE'
+            ? `DESCENT // PIERCING ${visitor.label}`
             : p < 0.82
               ? 'CORE // COLLECTIVE BASE'
               : `CONNECTED // ${gateText}`;

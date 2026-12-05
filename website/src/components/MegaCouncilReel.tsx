@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
 import { isEarthLand } from '../lib/earthMask';
+import { detectVisitorLocation, locationToGlobeAngles } from '../lib/visitorGeo';
 
 interface MegaCouncilReelProps {
   scrollRef: React.MutableRefObject<number>;
@@ -41,52 +42,54 @@ vec3 computeJourneyPos(
   float uScroll,
   vec2 uMouse,
   vec2 uDrag,
+  vec2 uTarget,
   out float mGlobe,
   out float mDive,
   out float mCore,
   out float mFinale
 ) {
   mGlobe  = sstep(0.22, 0.34, uScroll); // 0->1: tunnel opens into Earth globe
-  mDive   = sstep(0.46, 0.64, uScroll); // 0->1: zooming into the crust, signals fire inward
+  mDive   = sstep(0.46, 0.64, uScroll); // 0->1: zooming into the visitor's country crust
   mCore   = sstep(0.64, 0.78, uScroll); // 0->1: arriving at the Collective Core
   mFinale = sstep(0.84, 0.92, uScroll); // 0->1: dispersing behind AI KINGDOM wordmark
 
-  // Act 0/1: Warp Code Tunnel
+  // Act 0/1: Fixed Z-axis Warp Code Tunnel (scroll down flies forward, scroll up flows smoothly in reverse)
   vec3 tunnelPos = aTunnel;
-  float warpSpeed = uTime * 1.4 + uScroll * 20.0;
+  float warpSpeed = uTime * 0.45 + uScroll * 26.0;
   tunnelPos.z = mod(tunnelPos.z + warpSpeed + 4.5, 9.0) - 4.5;
   tunnelPos.xy *= mix(0.62, 1.18, sstep(0.04, 0.24, uScroll));
+  tunnelPos.xy -= uMouse * 0.06;
 
   // Act 2 -> 3 -> 4: One continuous planetary structure (Crust + Signals + Core)
   vec3 planetPos = aCrust;
 
   if (aRole > 0.5 && aRole < 1.5) {
-    // SIGNAL PACKETS: continuously stream straight from their crust agent (r=1.66) into the Core (r=0.38)
     float flow = fract(uTime * (0.28 + fract(aSeed * 7.3) * 0.22) + aSeed + mDive * 0.65);
-    // Ease-in acceleration as signals dive toward the core's gravity well
     float rFrac = mix(0.99, 0.24, flow * flow * (2.0 - flow));
     planetPos = aCrust * rFrac;
   } else if (aRole >= 1.5) {
-    // EARTH'S CORE (Collective Intelligence Base): breathes & expands smoothly as you approach
     float coreScale = mix(0.28, 1.0, sstep(0.44, 0.74, uScroll));
     float pulse = 1.0 + 0.03 * sin(uTime * 2.2 + aSeed * 12.0);
     planetPos = aCore * coreScale * pulse;
   } else {
-    // CRUST LANDMASS AGENTS: expand gracefully outward as the camera dives inside the Earth!
     float crustExpand = mix(1.0, 1.62, mDive);
     planetPos = aCrust * crustExpand;
   }
 
+  // Rotate ONLY the Earth globe / signals / core — never the portal tunnel!
+  // Smoothly align globe to the visitor's country (uTarget.x = yaw, uTarget.y = pitch) as you dive through their crust.
+  float lockOn = sstep(0.32, 0.54, uScroll) * (1.0 - mFinale);
+  float dragDamp = 1.0 - lockOn * 0.9;
+  float orbitYaw = uTarget.x - 0.55 + uTime * 0.14;
+  float yaw = mix(orbitYaw, uTarget.x, lockOn) + uDrag.x * dragDamp + uMouse.x * 0.14;
+  float pitch = clamp(mix(uTarget.y * 0.65, uTarget.y, lockOn) + uDrag.y * dragDamp + uMouse.y * 0.08, -1.25, 1.25);
+  planetPos = rotX(pitch) * rotY(yaw) * planetPos;
+  planetPos.y += 0.22 * (1.0 - mDive * 0.85);
+
+  vec3 finalePos = rotX(uMouse.y * 0.05) * rotY(uTime * 0.05 + uMouse.x * 0.08) * aFinale;
+
   vec3 pos = mix(tunnelPos, planetPos, mGlobe);
-  pos = mix(pos, aFinale, mFinale);
-
-  // Rotation: interactive click-and-drag (uDrag) + smooth planetary spin
-  float yaw = mix(0.0, uTime * 0.16 + (uScroll - 0.34) * 1.1, mGlobe) + uDrag.x + uMouse.x * 0.16;
-  float pitch = clamp(mix(0.0, 0.22, mGlobe * (1.0 - mCore)) + uDrag.y + uMouse.y * 0.1, -1.25, 1.25);
-  pos = rotX(pitch) * rotY(yaw) * pos;
-
-  // Lift slightly on globe overview, dead-center when diving into the core!
-  pos.y += mix(0.0, 0.22 * (1.0 - mDive * 0.75), mGlobe);
+  pos = mix(pos, finalePos, mFinale);
   return pos;
 }
 `;
@@ -106,6 +109,7 @@ uniform float uTime;
 uniform float uScroll;
 uniform vec2 uMouse;
 uniform vec2 uDrag;
+uniform vec2 uTarget;
 uniform vec2 uResolution;
 
 out float vBrand;
@@ -122,7 +126,7 @@ void main() {
   float mDive;
   float mCore;
   float mFinale;
-  vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, mGlobe, mDive, mCore, mFinale);
+  vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, uTarget, mGlobe, mDive, mCore, mFinale);
 
   // CONTINUOUS CAMERA ZOOM:
   // Tunnel (3.2) -> Orbiting Earth Globe (4.25) -> Piercing the Crust (2.55) -> Inside the Collective Core (2.15) -> Finale (4.2)
@@ -257,6 +261,7 @@ uniform float uTime;
 uniform float uScroll;
 uniform vec2 uMouse;
 uniform vec2 uDrag;
+uniform vec2 uTarget;
 uniform vec2 uResolution;
 
 out float vLineAlpha;
@@ -268,7 +273,7 @@ void main() {
   float mDive;
   float mCore;
   float mFinale;
-  vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, mGlobe, mDive, mCore, mFinale);
+  vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, uTarget, mGlobe, mDive, mCore, mFinale);
 
   float camZ = mix(3.2, 4.25, mGlobe);
   camZ = mix(camZ, 2.35, mDive);
@@ -644,6 +649,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       scroll: gl.getUniformLocation(pointProg, 'uScroll'),
       mouse: gl.getUniformLocation(pointProg, 'uMouse'),
       drag: gl.getUniformLocation(pointProg, 'uDrag'),
+      target: gl.getUniformLocation(pointProg, 'uTarget'),
       res: gl.getUniformLocation(pointProg, 'uResolution'),
       atlas: gl.getUniformLocation(pointProg, 'uAtlas'),
     };
@@ -652,9 +658,11 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       scroll: gl.getUniformLocation(lineProg, 'uScroll'),
       mouse: gl.getUniformLocation(lineProg, 'uMouse'),
       drag: gl.getUniformLocation(lineProg, 'uDrag'),
+      target: gl.getUniformLocation(lineProg, 'uTarget'),
       res: gl.getUniformLocation(lineProg, 'uResolution'),
     };
 
+    const visitorAngles = locationToGlobeAngles(detectVisitorLocation());
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mouseTarget = { x: 0, y: 0 };
     const mouseSmooth = { x: 0, y: 0 };
@@ -678,6 +686,8 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
+      // Only allow drag-to-spin on the Earth globe (keep the portal strictly fixed)
+      if (smoothScroll < 0.26 || smoothScroll > 0.78) return;
       dragState.active = true;
       dragState.lastX = e.clientX;
       dragState.lastY = e.clientY;
@@ -694,7 +704,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const onPointerUp = (e: PointerEvent) => {
       if (!dragState.active) return;
       dragState.active = false;
-      canvas.style.cursor = 'grab';
+      canvas.style.cursor = smoothScroll >= 0.26 && smoothScroll <= 0.78 ? 'grab' : 'default';
       try {
         canvas.releasePointerCapture(e.pointerId);
       } catch {
@@ -735,11 +745,17 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       mouseSmooth.x += (mouseTarget.x - mouseSmooth.x) * 0.06;
       mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * 0.06;
 
+      const onGlobe = smoothScroll >= 0.26 && smoothScroll <= 0.78;
       if (!dragState.active) {
         dragState.rotX += dragState.velX;
         dragState.rotY = Math.max(-1.1, Math.min(1.1, dragState.rotY + dragState.velY));
         dragState.velX *= 0.94;
         dragState.velY *= 0.94;
+        if (!onGlobe) {
+          dragState.rotX *= 0.9;
+          dragState.rotY *= 0.9;
+        }
+        canvas.style.cursor = onGlobe ? 'grab' : 'default';
       }
 
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -750,6 +766,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform1f(lUniforms.scroll, smoothScroll);
       gl.uniform2f(lUniforms.mouse, mouseSmooth.x, mouseSmooth.y);
       gl.uniform2f(lUniforms.drag, dragState.rotX, dragState.rotY);
+      gl.uniform2f(lUniforms.target, visitorAngles.yaw, visitorAngles.pitch);
       gl.uniform2f(lUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.LINES, 0, lines.vertexCount);
 
@@ -762,6 +779,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform1f(pUniforms.scroll, smoothScroll);
       gl.uniform2f(pUniforms.mouse, mouseSmooth.x, mouseSmooth.y);
       gl.uniform2f(pUniforms.drag, dragState.rotX, dragState.rotY);
+      gl.uniform2f(pUniforms.target, visitorAngles.yaw, visitorAngles.pitch);
       gl.uniform2f(pUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.POINTS, 0, GLYPH_COUNT);
 
