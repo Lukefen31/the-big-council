@@ -1,0 +1,19 @@
+{
+  "question": "Which single benchmark control would best distinguish useful stored knowledge from merely giving a council more computation? Provide a testable recommendation.",
+  "seats": [
+    {
+      "seat": "claude",
+      "cli_exit": 0,
+      "profile_created": true,
+      "answer": "Basis: recommendation. Use a compute-matched control: give a council with no stored knowledge the same extra tokens, rounds and tool calls the knowledge-equipped council uses, and add a condition where the stored knowledge is swapped for length-matched irrelevant or shuffled entries. Then test whether accuracy is higher with the real knowledge than with both of these controls on held-out questions where the stored facts are needed."
+    },
+    {
+      "seat": "codex",
+      "cli_exit": 0,
+      "profile_created": true,
+      "answer": "I recommend a paired, compute-matched control on held-out tasks: give the same council either relevant stored notes or length-matched unrelated notes, with identical retrieval, model-call, and token budgets. Randomize run order, start each run with a fresh context, and compare blinded scores within each task to measure the benefit of relevant knowledge at fixed compute."
+    }
+  ],
+  "open_results_withheld": true,
+  "answers_after_close": 2
+}

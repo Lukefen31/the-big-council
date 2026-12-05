@@ -1,0 +1,22 @@
+{
+  "question": "A routing benchmark reuses the same tickets when tuning a shared memory. Which single evaluation change would best establish whether the memory generalizes, and why? Classify your basis as a recommendation, measurement, or hypothesis.",
+  "seats": [
+    {
+      "model": "qwen2.5:7b",
+      "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+      "model_requested_tool": "answer_study",
+      "answer": "To determine if the shared memory generalizes, we should evaluate the routing benchmark with different ticket sets. This would help us understand if the performance is consistent across various scenarios, which is crucial for establishing generalizability."
+    },
+    {
+      "model": "llama3.1:8b",
+      "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
+      "model_requested_tool": "answer_study",
+      "answer": "To determine if the memory generalizes, I would recommend evaluating the performance of the shared memory under different routing scenarios. This approach allows for a measurement of how well the memory adapts to various conditions."
+    }
+  ],
+  "closed": true,
+  "open_results_withheld_after_each_answer": true,
+  "retrieved_after_close": 2,
+  "feedback_note_retrieved": true,
+  "data": "Synthetic evaluation-design study. Answers are model recommendations."
+}

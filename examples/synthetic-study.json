@@ -1,0 +1,7 @@
+{
+  "kind": "synthetic example",
+  "question": "Which ordering rule keeps equal-score routing decisions reproducible?",
+  "answer": "Sort by score first and use a stable policy identifier for ties.",
+  "claim": "An explicit tie-breaker makes equal-score routing reproducible.",
+  "basis": "Fictional routing exercise with two equal scores and reversed input order."
+}

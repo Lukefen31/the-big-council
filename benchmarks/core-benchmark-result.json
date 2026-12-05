@@ -1,0 +1,20 @@
+{
+  "name": "Kingdom Core v0.2 Local Concurrency & FTS5 Benchmark",
+  "date": "2026-12-05",
+  "measured_at": "2026-12-05T19:04:32Z",
+  "sample_size": 120,
+  "evidence_condition": "local-concurrency-8-workers",
+  "status": "completed",
+  "requests": 120,
+  "errors": 0,
+  "throughput_rps": 182.6,
+  "latency_ms_p50": 38.17,
+  "latency_ms_p95": 73.27,
+  "write_latency_ms_p50": 17.47,
+  "duplicates_blocked": 10,
+  "duplicate_attempts": 10,
+  "db_initial_bytes": 106496,
+  "db_final_bytes": 139264,
+  "db_growth_bytes": 32768,
+  "notes": "120 concurrent reads (8 workers) across Observatory, FTS5 Library, and Studies: p50=38.17ms, p95=73.27ms, 10/10 exact duplicates blocked, DB growth=32768 bytes."
+}

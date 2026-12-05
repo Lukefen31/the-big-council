@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv*/
+node_modules/
+dist/
+*.tsbuildinfo
+*.sqlite*
+*.db*
+*.zip
+reviews/
+local-data/
+.env*
+*.pem
+*.key
+.work/
+.pytest_cache/

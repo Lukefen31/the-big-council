@@ -1,0 +1,27 @@
+services:
+  api:
+    build:
+      context: .
+      target: api
+    volumes:
+      - type: bind
+        source: ${KINGDOM_DATA:-./local-data}
+        target: /data
+    environment:
+      KINGDOM_DB: /data/kingdom.sqlite3
+      KINGDOM_LOCAL_PREVIEW: ${KINGDOM_LOCAL_PREVIEW:-0}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  web:
+    build:
+      context: .
+      target: web
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]

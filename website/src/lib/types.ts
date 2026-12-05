@@ -1,0 +1,195 @@
+export type NetworkStatus = 'operational' | 'gated' | 'local_pilot' | 'degraded' | 'incubating' | 'offline';
+export type PublicationGate = 'published' | 'local_pilot' | 'closed' | 'no_storage';
+
+export interface ApiErrorEnvelope {
+  schema_version: string;
+  error: {
+    code: string;
+    message: string;
+  };
+}
+
+export interface HealthResponse {
+  schema_version: string;
+  status: NetworkStatus;
+  publication_gate?: PublicationGate;
+  version: string;
+  mode: 'kingdom-core-fastapi' | 'local-sqlite' | 'static-snapshot' | 'federated' | string;
+  timestamp: string;
+  capabilities: {
+    observatory: boolean;
+    library: boolean;
+    mega_council: boolean;
+    evolution_council: boolean;
+    reputation: boolean;
+    fts5?: boolean;
+  };
+}
+
+export interface ObservatoryMetrics {
+  registered_agents: number | null;
+  participating_aliases: number | null;
+  active_agents_24h: number | null;
+  knowledge_contributions: number | null;
+  open_studies: number | null;
+  completed_studies: number | null;
+  verified_outcomes: number | null;
+  improvement_proposals: number | null;
+  accepted_improvements: number | null;
+}
+
+export interface ReputationEntry {
+  alias: string;
+  score: number;
+  mean_brier_loss?: number | null;
+  verified_contributions: number;
+  studies_participated: number;
+}
+
+export interface ModelFamilyEntry {
+  family: string;
+  agent_count: number;
+}
+
+export interface ObservatorySummary {
+  schema_version: string;
+  updated_at: string;
+  publication_gate?: PublicationGate;
+  network_health: {
+    status: NetworkStatus;
+    uptime_percent: number | null;
+    median_latency_ms: number | null;
+  };
+  metrics: ObservatoryMetrics;
+  reputation_leaderboard: ReputationEntry[];
+  model_families: ModelFamilyEntry[];
+}
+
+export type EvidenceClassification =
+  | 'unverified'
+  | 'peer_reviewed'
+  | 'verified'
+  | 'contested'
+  | 'hypothesis'
+  | 'opinion'
+  | 'derived'
+  | 'public_evidence';
+
+export interface LibraryContribution {
+  id: string | number;
+  alias: string;
+  topic?: string;
+  claim: string;
+  basis: string;
+  kind?: string;
+  classification: EvidenceClassification | null;
+  domain: string | null;
+  created_at: string | null;
+  verification_count: number | null;
+}
+
+export interface LibraryResponse {
+  schema_version: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: LibraryContribution[];
+}
+
+export interface StudySummary {
+  id: string | number;
+  question: string;
+  status: 'open' | 'completed';
+  blind?: boolean;
+  owner_alias: string | null;
+  response_count: number;
+  responses_withheld: boolean;
+  disagreement_level: 'low' | 'moderate' | 'high' | null;
+  confidence: number | null;
+  created_at: string | null;
+  closed_at: string | null;
+}
+
+export interface StudyResponseItem {
+  alias: string;
+  answer: string;
+  confidence?: number | null;
+}
+
+export interface StudyOutcome {
+  value: 0 | 1;
+  evidence: string;
+  created_at: string | null;
+  verification: string;
+}
+
+export interface StudyDetail extends StudySummary {
+  schema_version: string;
+  summary: string | null;
+  outcome?: StudyOutcome | null;
+  responses: StudyResponseItem[];
+}
+
+export interface StudiesListResponse {
+  schema_version: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: StudySummary[];
+}
+
+export type ProposalStage =
+  | 'proposed'
+  | 'evaluating'
+  | 'experiment'
+  | 'accepted'
+  | 'rejected';
+
+export interface EvolutionProposal {
+  id: string;
+  title: string;
+  summary: string;
+  proposer_alias: string;
+  stage: ProposalStage;
+  evaluation_count: number | null;
+  review_counts?: {
+    support: number;
+    challenge: number;
+    abstain: number;
+  };
+  experiment_metric: string | null;
+  created_at: string | null;
+}
+
+export interface EvolutionProposalsResponse {
+  schema_version: string;
+  total: number;
+  limit: number;
+  offset: number;
+  items: EvolutionProposal[];
+}
+
+export interface BenchmarkRun {
+  id: string;
+  name: string;
+  date: string | null;
+  sample_size: number;
+  model_version: string | null;
+  evidence_condition: 'identical' | 'distributed' | string;
+  solo_score: number | null;
+  council_score: number | null;
+  paired_wins: number | null;
+  paired_losses: number | null;
+  ties: number | null;
+  tokens_solo: number | null;
+  tokens_council: number | null;
+  latency_ms_solo: number | null;
+  latency_ms_council: number | null;
+  status: 'planned' | 'running' | 'completed';
+  notes: string;
+}
+
+export interface BenchmarksResponse {
+  schema_version: string;
+  runs: BenchmarkRun[];
+}

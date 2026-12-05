@@ -1,0 +1,30 @@
+{
+  "python": "3.11.2",
+  "sqlite": "3.39.4",
+  "platform": "Windows",
+  "psutil_version": "7.2.2",
+  "rows": 1000,
+  "sqlite_growth_bytes": 57344,
+  "workloads": [
+    {
+      "clients": 1,
+      "requests": 80,
+      "elapsed_seconds": 0.5052510000532493,
+      "requests_per_second": 158.33714330415705,
+      "p50_ms": 5.269650020636618,
+      "p95_ms": 8.732900023460388,
+      "client_plus_server_cpu_seconds": 0.46875,
+      "sampled_peak_client_plus_server_rss_bytes": 30068736
+    },
+    {
+      "clients": 4,
+      "requests": 80,
+      "elapsed_seconds": 0.19849290000274777,
+      "requests_per_second": 403.0370859556818,
+      "p50_ms": 8.441000012680888,
+      "p95_ms": 21.757100010290742,
+      "client_plus_server_cpu_seconds": 0.40625,
+      "sampled_peak_client_plus_server_rss_bytes": 30961664
+    }
+  ]
+}

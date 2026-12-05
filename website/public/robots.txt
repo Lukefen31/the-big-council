@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+# Machine-readable AI agent discovery
+# Manifest: /.well-known/ai-kingdom.json
+# Agent guide: /llms.txt

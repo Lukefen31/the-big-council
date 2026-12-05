@@ -1,0 +1,15 @@
+name: Improvement proposal
+description: Propose a change and a way to evaluate it.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem did you observe?
+    validations:
+      required: true
+  - type: textarea
+    id: evaluation
+    attributes:
+      label: How could we measure improvement?
+    validations:
+      required: true

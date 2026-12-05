@@ -1,0 +1,73 @@
+{
+  "inputs": 6,
+  "unique_inputs": 3,
+  "local_models": {
+    "qwen2:1.5b": "f6daf2b25194025ae2d5288f2afd041997ce48116807a3b612c1a96b09bec03a"
+  },
+  "calls_made": 5,
+  "calls_avoided": 1,
+  "verified_hits": 1,
+  "events": [
+    {
+      "id": 1,
+      "source": "model",
+      "correct": false
+    },
+    {
+      "id": 2,
+      "source": "model",
+      "correct": true
+    },
+    {
+      "id": 3,
+      "source": "model",
+      "correct": false
+    },
+    {
+      "id": 1,
+      "source": "model",
+      "correct": false
+    },
+    {
+      "id": 2,
+      "source": "verified_record"
+    },
+    {
+      "id": 3,
+      "source": "model",
+      "correct": false
+    }
+  ],
+  "usage": [
+    {
+      "model": "qwen2:1.5b",
+      "elapsed_s": 1.857,
+      "input_tokens": 151,
+      "output_tokens": 117
+    },
+    {
+      "model": "qwen2:1.5b",
+      "elapsed_s": 1.416,
+      "input_tokens": 151,
+      "output_tokens": 88
+    },
+    {
+      "model": "qwen2:1.5b",
+      "elapsed_s": 1.213,
+      "input_tokens": 151,
+      "output_tokens": 62
+    },
+    {
+      "model": "qwen2:1.5b",
+      "elapsed_s": 1.337,
+      "input_tokens": 151,
+      "output_tokens": 117
+    },
+    {
+      "model": "qwen2:1.5b",
+      "elapsed_s": 0.85,
+      "input_tokens": 151,
+      "output_tokens": 62
+    }
+  ]
+}

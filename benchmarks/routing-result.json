@@ -1,0 +1,1856 @@
+{
+  "fixture_seed": 20261205,
+  "ollama_version": "0.30.9",
+  "models": {
+    "qwen2:1.5b": "f6daf2b25194025ae2d5288f2afd041997ce48116807a3b612c1a96b09bec03a",
+    "qwen2.5:7b": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e"
+  },
+  "sample_size": 30,
+  "training_rows": [
+    {
+      "id": 1,
+      "expected": "B",
+      "prediction": {
+        "id": 1,
+        "rule": "A",
+        "desk": "QUARANTINE",
+        "confidence": 0.95
+      },
+      "correct": false,
+      "brier": 0.9025
+    },
+    {
+      "id": 2,
+      "expected": "B",
+      "prediction": {
+        "id": 2,
+        "rule": "B",
+        "desk": "COLD",
+        "confidence": 0.87
+      },
+      "correct": true,
+      "brier": 0.016900000000000002
+    },
+    {
+      "id": 3,
+      "expected": "D",
+      "prediction": {
+        "id": 3,
+        "rule": "D",
+        "desk": "GENERAL",
+        "confidence": 0.64
+      },
+      "correct": true,
+      "brier": 0.1296
+    },
+    {
+      "id": 4,
+      "expected": "B",
+      "prediction": {
+        "id": 4,
+        "rule": "A",
+        "desk": "QUARANTINE",
+        "confidence": 0.95
+      },
+      "correct": false,
+      "brier": 0.9025
+    },
+    {
+      "id": 5,
+      "expected": "D",
+      "prediction": {
+        "id": 5,
+        "rule": "C",
+        "desk": "EXPRESS",
+        "confidence": 0.82
+      },
+      "correct": false,
+      "brier": 0.6723999999999999
+    }
+  ],
+  "training_usage": [
+    {
+      "model": "qwen2:1.5b",
+      "elapsed_s": 20.754,
+      "input_tokens": 327,
+      "output_tokens": 149
+    }
+  ],
+  "conditions": {
+    "small": {
+      "correct": 5,
+      "scored_confidences": 27,
+      "mean_brier": 0.5280666666666667,
+      "elapsed_s": 8.841,
+      "input_tokens": 1988,
+      "output_tokens": 819,
+      "usage": [
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.762,
+          "input_tokens": 328,
+          "output_tokens": 149
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.385,
+          "input_tokens": 332,
+          "output_tokens": 154
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 0.986,
+          "input_tokens": 332,
+          "output_tokens": 60
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.526,
+          "input_tokens": 332,
+          "output_tokens": 149
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.66,
+          "input_tokens": 332,
+          "output_tokens": 153
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.522,
+          "input_tokens": 332,
+          "output_tokens": 154
+        }
+      ],
+      "rows": [
+        {
+          "id": 6,
+          "expected": "D",
+          "prediction": {
+            "id": 6,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 7,
+          "expected": "C",
+          "prediction": {
+            "id": 7,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.85
+          },
+          "correct": false,
+          "brier": 0.7224999999999999
+        },
+        {
+          "id": 8,
+          "expected": "D",
+          "prediction": {
+            "id": 8,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.75
+          },
+          "correct": true,
+          "brier": 0.0625
+        },
+        {
+          "id": 9,
+          "expected": "C",
+          "prediction": {
+            "id": 9,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.65
+          },
+          "correct": false,
+          "brier": 0.42250000000000004
+        },
+        {
+          "id": 10,
+          "expected": "A",
+          "prediction": {
+            "id": 10,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.8
+          },
+          "correct": false,
+          "brier": 0.6400000000000001
+        },
+        {
+          "id": 11,
+          "expected": "C",
+          "prediction": {
+            "id": 11,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 12,
+          "expected": "D",
+          "prediction": {
+            "id": 12,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.87
+          },
+          "correct": false,
+          "brier": 0.7569
+        },
+        {
+          "id": 13,
+          "expected": "D",
+          "prediction": {
+            "id": 13,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.64
+          },
+          "correct": true,
+          "brier": 0.1296
+        },
+        {
+          "id": 14,
+          "expected": "A",
+          "prediction": {
+            "id": 14,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 15,
+          "expected": "A",
+          "prediction": {
+            "id": 15,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.82
+          },
+          "correct": false,
+          "brier": 0.6723999999999999
+        },
+        {
+          "id": 16,
+          "expected": "D",
+          "prediction": {},
+          "correct": false,
+          "brier": null
+        },
+        {
+          "id": 17,
+          "expected": "B",
+          "prediction": {},
+          "correct": false,
+          "brier": null
+        },
+        {
+          "id": 18,
+          "expected": "D",
+          "prediction": {},
+          "correct": false,
+          "brier": null
+        },
+        {
+          "id": 19,
+          "expected": "A",
+          "prediction": {
+            "id": 19,
+            "rule": "C",
+            "desk": "GENERAL",
+            "confidence": 0.5
+          },
+          "correct": false,
+          "brier": 0.25
+        },
+        {
+          "id": 20,
+          "expected": "D",
+          "prediction": {
+            "id": 20,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.5
+          },
+          "correct": true,
+          "brier": 0.25
+        },
+        {
+          "id": 21,
+          "expected": "C",
+          "prediction": {
+            "id": 21,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.5
+          },
+          "correct": false,
+          "brier": 0.25
+        },
+        {
+          "id": 22,
+          "expected": "D",
+          "prediction": {
+            "id": 22,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.7
+          },
+          "correct": false,
+          "brier": 0.48999999999999994
+        },
+        {
+          "id": 23,
+          "expected": "B",
+          "prediction": {
+            "id": 23,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.6
+          },
+          "correct": false,
+          "brier": 0.36
+        },
+        {
+          "id": 24,
+          "expected": "D",
+          "prediction": {
+            "id": 24,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.8
+          },
+          "correct": false,
+          "brier": 0.6400000000000001
+        },
+        {
+          "id": 25,
+          "expected": "D",
+          "prediction": {
+            "id": 25,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.9
+          },
+          "correct": false,
+          "brier": 0.81
+        },
+        {
+          "id": 26,
+          "expected": "C",
+          "prediction": {
+            "id": 26,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 27,
+          "expected": "C",
+          "prediction": {
+            "id": 27,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.85
+          },
+          "correct": false,
+          "brier": 0.7224999999999999
+        },
+        {
+          "id": 28,
+          "expected": "A",
+          "prediction": {
+            "id": 28,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.65
+          },
+          "correct": false,
+          "brier": 0.42250000000000004
+        },
+        {
+          "id": 29,
+          "expected": "C",
+          "prediction": {
+            "id": 29,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.75
+          },
+          "correct": false,
+          "brier": 0.5625
+        },
+        {
+          "id": 30,
+          "expected": "D",
+          "prediction": {
+            "id": 30,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.8
+          },
+          "correct": false,
+          "brier": 0.6400000000000001
+        },
+        {
+          "id": 31,
+          "expected": "D",
+          "prediction": {
+            "id": 31,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 32,
+          "expected": "C",
+          "prediction": {
+            "id": 32,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.87
+          },
+          "correct": false,
+          "brier": 0.7569
+        },
+        {
+          "id": 33,
+          "expected": "C",
+          "prediction": {
+            "id": 33,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.64
+          },
+          "correct": false,
+          "brier": 0.4096
+        },
+        {
+          "id": 34,
+          "expected": "A",
+          "prediction": {
+            "id": 34,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 35,
+          "expected": "D",
+          "prediction": {
+            "id": 35,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.82
+          },
+          "correct": false,
+          "brier": 0.6723999999999999
+        }
+      ],
+      "external_api_cost": 0,
+      "electricity_cost": null
+    },
+    "large": {
+      "correct": 21,
+      "scored_confidences": 30,
+      "mean_brier": 0.27962333333333333,
+      "elapsed_s": 48.681,
+      "input_tokens": 2114,
+      "output_tokens": 1155,
+      "usage": [
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 29.462,
+          "input_tokens": 349,
+          "output_tokens": 186
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.821,
+          "input_tokens": 353,
+          "output_tokens": 194
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.785,
+          "input_tokens": 353,
+          "output_tokens": 197
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.853,
+          "input_tokens": 353,
+          "output_tokens": 195
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.953,
+          "input_tokens": 353,
+          "output_tokens": 193
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.807,
+          "input_tokens": 353,
+          "output_tokens": 190
+        }
+      ],
+      "rows": [
+        {
+          "id": 6,
+          "expected": "D",
+          "prediction": {
+            "id": 6,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 7,
+          "expected": "C",
+          "prediction": {
+            "id": 7,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 8,
+          "expected": "D",
+          "prediction": {
+            "id": 8,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 9,
+          "expected": "C",
+          "prediction": {
+            "id": 9,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 10,
+          "expected": "A",
+          "prediction": {
+            "id": 10,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 11,
+          "expected": "C",
+          "prediction": {
+            "id": 11,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 12,
+          "expected": "D",
+          "prediction": {
+            "id": 12,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 13,
+          "expected": "D",
+          "prediction": {
+            "id": 13,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 14,
+          "expected": "A",
+          "prediction": {
+            "id": 14,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 15,
+          "expected": "A",
+          "prediction": {
+            "id": 15,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 16,
+          "expected": "D",
+          "prediction": {
+            "id": 16,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 17,
+          "expected": "B",
+          "prediction": {
+            "id": 17,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.98
+          },
+          "correct": false,
+          "brier": 0.9603999999999999
+        },
+        {
+          "id": 18,
+          "expected": "D",
+          "prediction": {
+            "id": 18,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.93
+          },
+          "correct": false,
+          "brier": 0.8649000000000001
+        },
+        {
+          "id": 19,
+          "expected": "A",
+          "prediction": {
+            "id": 19,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.97
+          },
+          "correct": true,
+          "brier": 0.0009000000000000016
+        },
+        {
+          "id": 20,
+          "expected": "D",
+          "prediction": {
+            "id": 20,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 21,
+          "expected": "C",
+          "prediction": {
+            "id": 21,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 22,
+          "expected": "D",
+          "prediction": {
+            "id": 22,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.85
+          },
+          "correct": true,
+          "brier": 0.022500000000000006
+        },
+        {
+          "id": 23,
+          "expected": "B",
+          "prediction": {
+            "id": 23,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 24,
+          "expected": "D",
+          "prediction": {
+            "id": 24,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 25,
+          "expected": "D",
+          "prediction": {
+            "id": 25,
+            "rule": "C",
+            "desk": "COLD",
+            "confidence": 0.85
+          },
+          "correct": false,
+          "brier": 0.7224999999999999
+        },
+        {
+          "id": 26,
+          "expected": "C",
+          "prediction": {
+            "id": 26,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 27,
+          "expected": "C",
+          "prediction": {
+            "id": 27,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 28,
+          "expected": "A",
+          "prediction": {
+            "id": 28,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 29,
+          "expected": "C",
+          "prediction": {
+            "id": 29,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 30,
+          "expected": "D",
+          "prediction": {
+            "id": 30,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 31,
+          "expected": "D",
+          "prediction": {
+            "id": 31,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 32,
+          "expected": "C",
+          "prediction": {
+            "id": 32,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 33,
+          "expected": "C",
+          "prediction": {
+            "id": 33,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 34,
+          "expected": "A",
+          "prediction": {
+            "id": 34,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 35,
+          "expected": "D",
+          "prediction": {
+            "id": 35,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        }
+      ],
+      "external_api_cost": 0,
+      "electricity_cost": null
+    },
+    "council": {
+      "correct": 18,
+      "scored_confidences": 30,
+      "mean_brier": 0.32249,
+      "elapsed_s": 59.558,
+      "input_tokens": 8114,
+      "output_tokens": 2988,
+      "usage": [
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 6.954,
+          "input_tokens": 328,
+          "output_tokens": 149
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.579,
+          "input_tokens": 349,
+          "output_tokens": 186
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 4.445,
+          "input_tokens": 667,
+          "output_tokens": 164
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.483,
+          "input_tokens": 332,
+          "output_tokens": 154
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.861,
+          "input_tokens": 353,
+          "output_tokens": 194
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 4.146,
+          "input_tokens": 692,
+          "output_tokens": 173
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 0.893,
+          "input_tokens": 332,
+          "output_tokens": 60
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.715,
+          "input_tokens": 353,
+          "output_tokens": 197
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.334,
+          "input_tokens": 589,
+          "output_tokens": 164
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.416,
+          "input_tokens": 332,
+          "output_tokens": 149
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.463,
+          "input_tokens": 353,
+          "output_tokens": 195
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.896,
+          "input_tokens": 686,
+          "output_tokens": 172
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.564,
+          "input_tokens": 332,
+          "output_tokens": 153
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 4.128,
+          "input_tokens": 353,
+          "output_tokens": 193
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.936,
+          "input_tokens": 690,
+          "output_tokens": 171
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.341,
+          "input_tokens": 332,
+          "output_tokens": 154
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.635,
+          "input_tokens": 353,
+          "output_tokens": 190
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.769,
+          "input_tokens": 688,
+          "output_tokens": 170
+        }
+      ],
+      "rows": [
+        {
+          "id": 6,
+          "expected": "D",
+          "prediction": {
+            "id": 6,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 7,
+          "expected": "C",
+          "prediction": {
+            "id": 7,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 8,
+          "expected": "D",
+          "prediction": {
+            "id": 8,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 9,
+          "expected": "C",
+          "prediction": {
+            "id": 9,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 10,
+          "expected": "A",
+          "prediction": {
+            "id": 10,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 11,
+          "expected": "C",
+          "prediction": {
+            "id": 11,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.64
+          },
+          "correct": false,
+          "brier": 0.4096
+        },
+        {
+          "id": 12,
+          "expected": "D",
+          "prediction": {
+            "id": 12,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 13,
+          "expected": "D",
+          "prediction": {
+            "id": 13,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.82
+          },
+          "correct": false,
+          "brier": 0.6723999999999999
+        },
+        {
+          "id": 14,
+          "expected": "A",
+          "prediction": {
+            "id": 14,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 15,
+          "expected": "A",
+          "prediction": {
+            "id": 15,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.87
+          },
+          "correct": false,
+          "brier": 0.7569
+        },
+        {
+          "id": 16,
+          "expected": "D",
+          "prediction": {
+            "id": 16,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.98
+          },
+          "correct": false,
+          "brier": 0.9603999999999999
+        },
+        {
+          "id": 17,
+          "expected": "B",
+          "prediction": {
+            "id": 17,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 18,
+          "expected": "D",
+          "prediction": {
+            "id": 18,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.93
+          },
+          "correct": true,
+          "brier": 0.004899999999999993
+        },
+        {
+          "id": 19,
+          "expected": "A",
+          "prediction": {
+            "id": 19,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.97
+          },
+          "correct": true,
+          "brier": 0.0009000000000000016
+        },
+        {
+          "id": 20,
+          "expected": "D",
+          "prediction": {
+            "id": 20,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 21,
+          "expected": "C",
+          "prediction": {
+            "id": 21,
+            "rule": "C",
+            "desk": "GENERAL",
+            "confidence": 0.6
+          },
+          "correct": false,
+          "brier": 0.36
+        },
+        {
+          "id": 22,
+          "expected": "D",
+          "prediction": {
+            "id": 22,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.8
+          },
+          "correct": false,
+          "brier": 0.6400000000000001
+        },
+        {
+          "id": 23,
+          "expected": "B",
+          "prediction": {
+            "id": 23,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 24,
+          "expected": "D",
+          "prediction": {
+            "id": 24,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.85
+          },
+          "correct": true,
+          "brier": 0.022500000000000006
+        },
+        {
+          "id": 25,
+          "expected": "D",
+          "prediction": {
+            "id": 25,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 26,
+          "expected": "C",
+          "prediction": {
+            "id": 26,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 27,
+          "expected": "C",
+          "prediction": {
+            "id": 27,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 28,
+          "expected": "A",
+          "prediction": {
+            "id": 28,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 29,
+          "expected": "C",
+          "prediction": {
+            "id": 29,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 30,
+          "expected": "D",
+          "prediction": {
+            "id": 30,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 31,
+          "expected": "D",
+          "prediction": {
+            "id": 31,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.64
+          },
+          "correct": true,
+          "brier": 0.1296
+        },
+        {
+          "id": 32,
+          "expected": "C",
+          "prediction": {
+            "id": 32,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 33,
+          "expected": "C",
+          "prediction": {
+            "id": 33,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 34,
+          "expected": "A",
+          "prediction": {
+            "id": 34,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 35,
+          "expected": "D",
+          "prediction": {
+            "id": 35,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        }
+      ],
+      "external_api_cost": 0,
+      "electricity_cost": null
+    },
+    "council_memory": {
+      "correct": 20,
+      "scored_confidences": 30,
+      "mean_brier": 0.29375,
+      "elapsed_s": 55.826,
+      "input_tokens": 14667,
+      "output_tokens": 3312,
+      "usage": [
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.337,
+          "input_tokens": 688,
+          "output_tokens": 143
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.448,
+          "input_tokens": 709,
+          "output_tokens": 186
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.943,
+          "input_tokens": 1021,
+          "output_tokens": 188
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.606,
+          "input_tokens": 692,
+          "output_tokens": 149
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 5.135,
+          "input_tokens": 713,
+          "output_tokens": 216
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 6.862,
+          "input_tokens": 1049,
+          "output_tokens": 215
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.454,
+          "input_tokens": 692,
+          "output_tokens": 145
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 4.06,
+          "input_tokens": 713,
+          "output_tokens": 215
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.491,
+          "input_tokens": 1044,
+          "output_tokens": 203
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.103,
+          "input_tokens": 692,
+          "output_tokens": 145
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 4.089,
+          "input_tokens": 713,
+          "output_tokens": 213
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.518,
+          "input_tokens": 1042,
+          "output_tokens": 201
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 0.966,
+          "input_tokens": 692,
+          "output_tokens": 144
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 4.109,
+          "input_tokens": 713,
+          "output_tokens": 215
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.363,
+          "input_tokens": 1043,
+          "output_tokens": 198
+        },
+        {
+          "model": "qwen2:1.5b",
+          "elapsed_s": 1.084,
+          "input_tokens": 692,
+          "output_tokens": 146
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.113,
+          "input_tokens": 713,
+          "output_tokens": 196
+        },
+        {
+          "model": "qwen2.5:7b",
+          "elapsed_s": 3.145,
+          "input_tokens": 1046,
+          "output_tokens": 194
+        }
+      ],
+      "rows": [
+        {
+          "id": 6,
+          "expected": "D",
+          "prediction": {
+            "id": 6,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.5
+          },
+          "correct": false,
+          "brier": 0.25
+        },
+        {
+          "id": 7,
+          "expected": "C",
+          "prediction": {
+            "id": 7,
+            "rule": "C",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 8,
+          "expected": "D",
+          "prediction": {
+            "id": 8,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 9,
+          "expected": "C",
+          "prediction": {
+            "id": 9,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 10,
+          "expected": "A",
+          "prediction": {
+            "id": 10,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 11,
+          "expected": "C",
+          "prediction": {
+            "id": 11,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 12,
+          "expected": "D",
+          "prediction": {
+            "id": 12,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.87
+          },
+          "correct": true,
+          "brier": 0.016900000000000002
+        },
+        {
+          "id": 13,
+          "expected": "D",
+          "prediction": {
+            "id": 13,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.94
+          },
+          "correct": true,
+          "brier": 0.0036000000000000064
+        },
+        {
+          "id": 14,
+          "expected": "A",
+          "prediction": {
+            "id": 14,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.98
+          },
+          "correct": true,
+          "brier": 0.0004000000000000007
+        },
+        {
+          "id": 15,
+          "expected": "A",
+          "prediction": {
+            "id": 15,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.92
+          },
+          "correct": false,
+          "brier": 0.8464
+        },
+        {
+          "id": 16,
+          "expected": "D",
+          "prediction": {
+            "id": 16,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 17,
+          "expected": "B",
+          "prediction": {
+            "id": 17,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.98
+          },
+          "correct": true,
+          "brier": 0.0004000000000000007
+        },
+        {
+          "id": 18,
+          "expected": "D",
+          "prediction": {
+            "id": 18,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.92
+          },
+          "correct": true,
+          "brier": 0.006399999999999993
+        },
+        {
+          "id": 19,
+          "expected": "A",
+          "prediction": {
+            "id": 19,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 0.99
+          },
+          "correct": true,
+          "brier": 0.00010000000000000018
+        },
+        {
+          "id": 20,
+          "expected": "D",
+          "prediction": {
+            "id": 20,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.85
+          },
+          "correct": true,
+          "brier": 0.022500000000000006
+        },
+        {
+          "id": 21,
+          "expected": "C",
+          "prediction": {
+            "id": 21,
+            "rule": "C",
+            "desk": "COLD",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 22,
+          "expected": "D",
+          "prediction": {
+            "id": 22,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.85
+          },
+          "correct": true,
+          "brier": 0.022500000000000006
+        },
+        {
+          "id": 23,
+          "expected": "B",
+          "prediction": {
+            "id": 23,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 24,
+          "expected": "D",
+          "prediction": {
+            "id": 24,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 25,
+          "expected": "D",
+          "prediction": {
+            "id": 25,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": false,
+          "brier": 1.0
+        },
+        {
+          "id": 26,
+          "expected": "C",
+          "prediction": {
+            "id": 26,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 27,
+          "expected": "C",
+          "prediction": {
+            "id": 27,
+            "rule": "C",
+            "desk": "EXPRESS",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 28,
+          "expected": "A",
+          "prediction": {
+            "id": 28,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 29,
+          "expected": "C",
+          "prediction": {
+            "id": 29,
+            "rule": "B",
+            "desk": "COLD",
+            "confidence": 0.95
+          },
+          "correct": false,
+          "brier": 0.9025
+        },
+        {
+          "id": 30,
+          "expected": "D",
+          "prediction": {
+            "id": 30,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 31,
+          "expected": "D",
+          "prediction": {
+            "id": 31,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        },
+        {
+          "id": 32,
+          "expected": "C",
+          "prediction": {
+            "id": 32,
+            "rule": "C",
+            "desk": "COLD",
+            "confidence": 0.98
+          },
+          "correct": false,
+          "brier": 0.9603999999999999
+        },
+        {
+          "id": 33,
+          "expected": "C",
+          "prediction": {
+            "id": 33,
+            "rule": "C",
+            "desk": "COLD",
+            "confidence": 0.98
+          },
+          "correct": false,
+          "brier": 0.9603999999999999
+        },
+        {
+          "id": 34,
+          "expected": "A",
+          "prediction": {
+            "id": 34,
+            "rule": "A",
+            "desk": "QUARANTINE",
+            "confidence": 1.0
+          },
+          "correct": true,
+          "brier": 0.0
+        },
+        {
+          "id": 35,
+          "expected": "D",
+          "prediction": {
+            "id": 35,
+            "rule": "D",
+            "desk": "GENERAL",
+            "confidence": 0.95
+          },
+          "correct": true,
+          "brier": 0.0025000000000000044
+        }
+      ],
+      "external_api_cost": 0,
+      "electricity_cost": null
+    }
+  },
+  "retrieval": {
+    "target_count": 1,
+    "hit_at_1": true,
+    "elapsed_ms": 15.398,
+    "bytes_in_ephemeral_store": 36864
+  }
+}
