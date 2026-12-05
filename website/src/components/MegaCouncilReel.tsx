@@ -89,8 +89,9 @@ uniform vec2 uResolution;
 out float vBrand;
 out float vAlpha;
 out float vBright;
-out float vGlyph;
-out float vIsGlobeLogo;
+out float vCodeGlyph;
+out float vLogoGlyph;
+out float vLogoMix;
 
 ${SHARED_TRANSFORM}
 
@@ -110,42 +111,48 @@ void main() {
   float nearFade = smoothstep(0.25, 1.15, -viewPos.z);
   float depthFactor = clamp(invZ * 2.8, 0.16, 1.45);
 
-  // In Act 2 (Globe), landmass points switch to official AI logos (16..21).
-  // In Act 3 (Council Arena), outer amphitheater ring nodes also show official AI logos while inward streams stay live code!
   float m12 = sstep(0.45, 0.56, uScroll);
   float m23 = sstep(0.64, 0.74, uScroll);
   float wCouncil = m12 * (1.0 - m23);
   float wMonolith = m23 * (1.0 - sstep(0.82, 0.90, uScroll));
 
-  float useGlobeLogo = step(0.45, wGlobe) * step(-0.5, aLogoKind);
-  float useCouncilLogo = step(0.45, wCouncil) * step(0.62, aSeed) * step(aSeed, 0.72) * step(-0.5, aBrand);
-  float useLogo = max(useGlobeLogo, useCouncilLogo);
-  vIsGlobeLogo = useLogo;
+  // Staggered, organic per-particle smooth morph (0.0 = code glyph, 1.0 = official AI logo)
+  float stagger = aSeed * 0.34;
+  float hasGlobeLogo = step(-0.5, aLogoKind);
+  float globeLogoMix = sstep(0.14 + stagger, 0.54 + stagger, wGlobe) * hasGlobeLogo;
+  float hasCouncilLogo = step(0.62, aSeed) * step(aSeed, 0.72) * step(-0.5, aBrand);
+  float councilLogoMix = sstep(0.2 + stagger * 0.5, 0.65 + stagger * 0.5, wCouncil) * hasCouncilLogo;
+  float logoMix = clamp(max(globeLogoMix, councilLogoMix), 0.0, 1.0);
+  vLogoMix = logoMix;
 
   float tick = floor(uTime * (1.0 + fract(aSeed * 13.7) * 2.0) + aSeed * 16.0);
-  float codeIdx = mod(tick, 16.0);
-  float activeLogoIdx = useGlobeLogo > 0.5 ? aLogoKind : aBrand;
-  vGlyph = mix(codeIdx, 16.0 + activeLogoIdx, useLogo);
+  vCodeGlyph = mod(tick, 16.0);
+  float activeLogoIdx = hasGlobeLogo > 0.5 && wGlobe >= wCouncil ? aLogoKind : max(0.0, aBrand);
+  vLogoGlyph = 16.0 + activeLogoIdx;
 
-  // Subtle hemisphere back-face dimming on the globe so front continents pop cleanly!
+  // Smooth hemisphere attenuation on the globe & upward verification wave on the monolith
   float frontHemisphere = smoothstep(-0.35, 0.55, pos.z);
   float globeDim = mix(1.0, mix(0.14, 1.0, frontHemisphere), wGlobe);
-  // Upward scanning FTS5 / Brier calibration pulse rippling up the Act 4 Knowledge Monolith
   float monoWave = 0.78 + 0.28 * sin(pos.y * 4.2 - uTime * 3.0);
   float monolithPulse = mix(1.0, monoWave, wMonolith);
-  // Ocean points stay hidden during the globe act
-  float isOcean = step(0.45, wGlobe) * step(aLogoKind, -0.5);
 
+  // Smoothly fade out unused ocean particles as the globe forms (no hard pop!)
+  float isOcean = 1.0 - hasGlobeLogo;
+  float oceanFade = mix(1.0, 1.0 - sstep(0.12 + stagger * 0.6, 0.58 + stagger * 0.6, wGlobe), isOcean);
+
+  // Smooth size interpolation from code glyph to official AI logo
   float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
-  float sizeBase = useLogo > 0.5 ? (useGlobeLogo > 0.5 ? 18.0 : 15.5) : (isOcean > 0.5 ? 3.2 : mix(9.2, 13.0, isBrand));
+  float codeSize = mix(9.2, 12.8, isBrand);
+  float logoSize = mix(15.5, 18.0, globeLogoMix);
+  float sizeBase = mix(codeSize, logoSize, logoMix);
   gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.54), 3.0, 28.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
   float finaleDim = mix(1.0, 0.34, sstep(0.84, 0.93, uScroll));
 
-  vBrand = useLogo > 0.5 ? activeLogoIdx : aBrand;
+  vBrand = logoMix > 0.01 ? activeLogoIdx : aBrand;
   vBright = clamp(depthFactor * 0.98 * globeDim * monolithPulse, 0.18, 1.0);
-  vAlpha = isOcean > 0.5 ? 0.0 : clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * monolithPulse, 0.04, 0.98);
+  vAlpha = clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * monolithPulse * oceanFade, 0.0, 0.98);
 }
 `;
 
@@ -157,8 +164,9 @@ uniform sampler2D uAtlas;
 in float vBrand;
 in float vAlpha;
 in float vBright;
-in float vGlyph;
-in float vIsGlobeLogo;
+in float vCodeGlyph;
+in float vLogoGlyph;
+in float vLogoMix;
 
 out vec4 outColor;
 
@@ -171,21 +179,31 @@ vec3 brandColor(float id) {
   return vec3(0.55, 0.36, 0.96);               // DeepSeek violet
 }
 
-void main() {
-  float idx = floor(vGlyph + 0.5);
-  float col = mod(idx, 5.0);
-  float row = floor(idx / 5.0);
-  vec2 atlasUv = (vec2(col, row) + gl_PointCoord) / 5.0;
+vec2 sampleCell(float idx) {
+  float i = floor(idx + 0.5);
+  float col = mod(i, 5.0);
+  float row = floor(i / 5.0);
+  vec2 uv = (vec2(col, row) + gl_PointCoord) / 5.0;
+  return texture(uAtlas, uv).rg;
+}
 
-  vec2 tex = texture(uAtlas, atlasUv).rg;
+void main() {
+  if (vAlpha < 0.01) discard;
+
+  vec2 codeTex = vLogoMix < 0.99 ? sampleCell(vCodeGlyph) : vec2(0.0);
+  vec2 logoTex = vLogoMix > 0.01 ? sampleCell(vLogoGlyph) : vec2(0.0);
+  vec2 tex = mix(codeTex, logoTex, vLogoMix);
+
   float core = tex.r;
-  float glow = tex.g * (vIsGlobeLogo > 0.5 ? 0.22 : 0.34);
+  float glow = tex.g * mix(0.34, 0.22, vLogoMix);
   float mask = max(core, glow);
   if (mask < 0.05) discard;
 
   vec3 mono = vec3(vBright);
-  // Keep 85%+ of globe logos crisp monochrome silver/white with subtle brand accent highlights
-  vec3 tint = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), core * 0.32) : mono;
+  vec3 bCol = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), core * 0.3) : mono;
+  // Smoothly cross-fade monochrome code color into full brand logo color as vLogoMix rises
+  float colorAmount = vBrand >= 0.0 ? max(vLogoMix, step(0.0, vBrand) * (1.0 - vLogoMix) * 0.9) : 0.0;
+  vec3 tint = mix(mono, bCol, clamp(colorAmount, 0.0, 1.0));
   outColor = vec4(tint * (core + glow * 0.65), mask * vAlpha);
 }
 `;
