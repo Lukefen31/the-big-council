@@ -358,7 +358,7 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return s / 4294967296;
   };
 
-  // Build 48 randomized Voronoi cluster centers weighted by global AI market share
+  // Assign each landmass logo independently at random weighted by global AI market share
   // (OpenAI 44%, Gemini 20%, Claude 16%, Meta 9%, DeepSeek 6%, Mistral 5%)
   const pickWeightedBrand = () => {
     const r = rand();
@@ -367,22 +367,10 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
       acc += b.share;
       if (r <= acc) return b.id;
     }
-    return 1; // OpenAI fallback
+    return 1;
   };
 
-  const clusterCenters: { x: number; y: number; z: number; logo: number }[] = [];
-  for (let c = 0; c < 48; c++) {
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    clusterCenters.push({
-      x: Math.sin(phi) * Math.cos(theta),
-      y: Math.cos(phi),
-      z: Math.sin(phi) * Math.sin(theta),
-      logo: pickWeightedBrand(),
-    });
-  }
-
-  // Generate evenly spaced Fibonacci-sphere landmass points snapped to nearest market-share Voronoi cluster
+  // Generate evenly spaced Fibonacci-sphere landmass points with mixed market-share distribution
   const globeR = 1.66;
   const landCoords: { x: number; y: number; z: number; logo: number; isHub: boolean }[] = [];
   const sampleTotal = 6200;
@@ -399,21 +387,11 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
       const uy = Math.cos(phi);
       const uz = Math.sin(phi) * Math.sin(theta);
 
-      let bestLogo = 1;
-      let bestDot = -2;
-      for (const cc of clusterCenters) {
-        const dot = ux * cc.x + uy * cc.y + uz * cc.z;
-        if (dot > bestDot) {
-          bestDot = dot;
-          bestLogo = cc.logo;
-        }
-      }
-
       landCoords.push({
         x: globeR * ux,
         y: globeR * uy,
         z: globeR * uz,
-        logo: bestLogo,
+        logo: pickWeightedBrand(),
         isHub: n % 4 === 0,
       });
     }
