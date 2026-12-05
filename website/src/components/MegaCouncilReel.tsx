@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
+import { isEarthLand } from '../lib/earthMask';
 
 interface MegaCouncilReelProps {
   scrollRef: React.MutableRefObject<number>;
@@ -8,42 +9,6 @@ interface MegaCouncilReelProps {
 const GLYPH_COUNT = 6400;
 const LINE_SEGMENTS = 240;
 const ATLAS_CHARS = '01{}[]<>/;=+*#@:';
-
-// Coarse, accurate lat/lon bounding ellipses & polygons for the 6 inhabited continents
-// Returns true if (latDeg in -90..90, lonDeg in -180..180) falls on landmass
-function isLand(lat: number, lon: number): boolean {
-  const inEllipse = (la: number, lo: number, rLa: number, rLo: number, tilt = 0) => {
-    const dLa = lat - la;
-    const dLo = lon - lo;
-    const x = dLo * Math.cos(tilt) - dLa * Math.sin(tilt);
-    const y = dLo * Math.sin(tilt) + dLa * Math.cos(tilt);
-    return (x * x) / (rLo * rLo) + (y * y) / (rLa * rLa) <= 1.0;
-  };
-  // North America
-  if (inEllipse(47, -104, 21, 30, -0.25) || inEllipse(24, -99, 10, 12, -0.4) || inEllipse(63, -150, 7, 16, 0)) return true;
-  // Greenland
-  if (inEllipse(72, -42, 9, 14, 0.2)) return true;
-  // South America
-  if (inEllipse(-13, -60, 21, 16, 0.25) || inEllipse(-38, -67, 15, 7, 0.15)) return true;
-  // Europe
-  if (inEllipse(51, 14, 13, 21, 0.15) || inEllipse(62, 18, 8, 12, 0.2)) return true;
-  // Africa
-  if (inEllipse(12, 16, 20, 24, 0.05) || inEllipse(-14, 25, 19, 13, -0.1)) return true;
-  // Asia + Middle East + India + SE Asia
-  if (
-    inEllipse(54, 88, 20, 52, -0.05) ||
-    inEllipse(34, 102, 16, 24, 0) ||
-    inEllipse(24, 48, 10, 14, 0.2) ||
-    inEllipse(19, 78, 11, 8, 0) ||
-    inEllipse(14, 103, 9, 9, 0) ||
-    inEllipse(37, 139, 6, 4, 0.5)
-  ) {
-    return true;
-  }
-  // Australia & Indonesia
-  if (inEllipse(-25, 134, 12, 19, -0.1) || inEllipse(-4, 118, 5, 16, 0)) return true;
-  return false;
-}
 
 const SHARED_TRANSFORM = `
 mat3 rotY(float a) {
@@ -372,17 +337,17 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return 1;
   };
 
-  // Generate evenly spaced Fibonacci-sphere landmass points with mixed market-share distribution
+  // Generate evenly spaced Fibonacci-sphere landmass points using real Natural Earth 110m coastlines
   const globeR = 1.66;
   const landCoords: { x: number; y: number; z: number; logo: number; isHub: boolean }[] = [];
-  const sampleTotal = 6200;
+  const sampleTotal = 7800;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let n = 0; n < sampleTotal; n++) {
     const yNorm = 1 - (n / (sampleTotal - 1)) * 2;
     const lat = (Math.asin(yNorm) * 180) / Math.PI;
     const lonRad = (n * goldenAngle) % (Math.PI * 2);
     const lon = (((lonRad * 180) / Math.PI + 540) % 360) - 180;
-    if (isLand(lat, lon)) {
+    if (isEarthLand(lat, lon)) {
       const phi = ((90 - lat) * Math.PI) / 180;
       const theta = ((lon + 180) * Math.PI) / 180;
       const ux = -Math.sin(phi) * Math.cos(theta);
