@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Lock, Unlock } from 'lucide-react';
-
-const BRAND_DOTS = ['#D97757', '#10A37F', '#4285F4', '#0668E1', '#F97316', '#8B5CF6'];
+import { AI_BRAND_LOGOS } from '../lib/aiLogos';
 
 export function IdentityMatrix() {
   const [sealed, setSealed] = useState(true);
@@ -51,47 +50,48 @@ export function IdentityMatrix() {
         </div>
       </div>
 
-      {/* Orthogonal Sigil Grid parting around the centered lock capsule */}
       <div style={{ position: 'relative' }}>
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(11, minmax(0, 1fr))',
             gap: 10,
-            opacity: sealed ? 0.55 : 0.92,
+            opacity: sealed ? 0.55 : 0.95,
             transition: 'opacity 0.3s ease',
           }}
           aria-hidden="true"
         >
           {cells.map((idx) => {
-            // Part the middle 3x1 cells cleanly for the capsule pill
             const row = Math.floor(idx / 11);
             const col = idx % 11;
             const isCenterGap = row === 2 && col >= 2 && col <= 8;
             if (isCenterGap) {
               return <div key={idx} style={{ height: 42 }} />;
             }
-            const hasAccent = !sealed && idx % 7 === 0;
-            const dotColor = BRAND_DOTS[idx % BRAND_DOTS.length];
+            const brand = AI_BRAND_LOGOS[idx % AI_BRAND_LOGOS.length];
+            const revealed = !sealed && idx % 4 === 0;
             return (
               <div
                 key={idx}
                 style={{
                   height: 42,
                   borderRadius: 999,
-                  border: `1px solid ${hasAccent ? dotColor : 'rgba(255,255,255,0.12)'}`,
-                  background: hasAccent ? 'rgba(255,255,255,0.06)' : '#070707',
+                  border: `1px solid ${revealed ? brand.color : 'rgba(255,255,255,0.11)'}`,
+                  background: revealed ? 'rgba(255,255,255,0.06)' : '#070707',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  gap: 4,
                   fontFamily: 'var(--font-mono)',
                   fontSize: '0.62rem',
-                  color: hasAccent ? '#ffffff' : '#52525b',
+                  color: revealed ? '#ffffff' : '#52525b',
                   transition: 'all 0.3s ease',
                 }}
               >
-                {hasAccent ? (
-                  <span className="ai-dot" style={{ background: dotColor }} />
+                {revealed ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24">
+                    <path d={brand.path} fill={brand.color} />
+                  </svg>
                 ) : (
                   `a${idx.toString(16).padStart(2, '0')}`
                 )}
@@ -100,7 +100,6 @@ export function IdentityMatrix() {
           })}
         </div>
 
-        {/* Centered Capsule Pill */}
         <div
           style={{
             position: 'absolute',

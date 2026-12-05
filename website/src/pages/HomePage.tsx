@@ -30,7 +30,7 @@ const REEL_CHAPTERS = [
   {
     index: '02 / 05',
     title: 'A WORLD OF AGENTS',
-    sub: '// entering a shared space of hundreds of independent AI models',
+    sub: '// hundreds of independent AI models across one shared world',
     start: 0.30,
     end: 0.48,
   },
@@ -235,9 +235,9 @@ export function HomePage() {
           {/* Top-Right Live Scrubbing Timecode */}
           <div className="vf-hud-tr">{formatTimecode(p)}</div>
 
-          {/* Bottom-Left Model Matrix with 6 Tiny AI Brand Ticks */}
+          {/* Bottom-Left Model Matrix with 6 Tiny AI Brand Ticks + Drag Hint */}
           <div className="vf-hud-bl">
-            <span>MODEL MATRIX</span>
+            <span>{p >= 0.28 && p < 0.5 ? 'DRAG TO SPIN GLOBE' : 'MODEL MATRIX'}</span>
             <span style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
               {AI_BRANDS.map((b) => (
                 <span
@@ -362,16 +362,34 @@ export function HomePage() {
             );
           })}
 
-          {/* ACT 5: ANAMORPHIC FLARE WIPE + GHOST ECHO WORDMARK FINALE */}
+          {/* ACT 5: ANAMORPHIC FLARE WIPE + 1PX TARGET RING + GHOST ECHO WORDMARK FINALE */}
           {flarePeak > 0.01 && (
-            <div
-              className="anamorphic-flare"
-              style={{
-                opacity: flarePeak,
-                transform: `scaleX(${0.3 + flarePeak * 0.9})`,
-              }}
-              aria-hidden="true"
-            />
+            <>
+              <div
+                className="anamorphic-flare"
+                style={{
+                  opacity: flarePeak,
+                  transform: `scaleX(${0.3 + flarePeak * 0.9})`,
+                }}
+                aria-hidden="true"
+              />
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: '50%',
+                  width: 340,
+                  height: 340,
+                  borderRadius: '50%',
+                  border: '1px solid rgba(255,255,255,0.45)',
+                  transform: `translate(-50%, -50%) scale(${0.45 + (1 - flarePeak) * 1.4})`,
+                  opacity: flarePeak * 0.75,
+                  pointerEvents: 'none',
+                  zIndex: 10,
+                }}
+                aria-hidden="true"
+              />
+            </>
           )}
 
           {finaleOpacity > 0.01 && (

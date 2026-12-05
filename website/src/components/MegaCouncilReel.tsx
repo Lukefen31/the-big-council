@@ -110,30 +110,42 @@ void main() {
   float nearFade = smoothstep(0.25, 1.15, -viewPos.z);
   float depthFactor = clamp(invZ * 2.8, 0.16, 1.45);
 
-  // In Act 2 (Globe), landmass points switch from code glyphs (0..15) to crisp AI brand logos (16..21)!
-  float useLogo = step(0.45, wGlobe) * step(-0.5, aLogoKind);
+  // In Act 2 (Globe), landmass points switch to official AI logos (16..21).
+  // In Act 3 (Council Arena), outer amphitheater ring nodes also show official AI logos while inward streams stay live code!
+  float m12 = sstep(0.45, 0.56, uScroll);
+  float m23 = sstep(0.64, 0.74, uScroll);
+  float wCouncil = m12 * (1.0 - m23);
+  float wMonolith = m23 * (1.0 - sstep(0.82, 0.90, uScroll));
+
+  float useGlobeLogo = step(0.45, wGlobe) * step(-0.5, aLogoKind);
+  float useCouncilLogo = step(0.45, wCouncil) * step(0.62, aSeed) * step(aSeed, 0.72) * step(-0.5, aBrand);
+  float useLogo = max(useGlobeLogo, useCouncilLogo);
   vIsGlobeLogo = useLogo;
 
   float tick = floor(uTime * (1.0 + fract(aSeed * 13.7) * 2.0) + aSeed * 16.0);
   float codeIdx = mod(tick, 16.0);
-  vGlyph = mix(codeIdx, 16.0 + aLogoKind, useLogo);
+  float activeLogoIdx = useGlobeLogo > 0.5 ? aLogoKind : aBrand;
+  vGlyph = mix(codeIdx, 16.0 + activeLogoIdx, useLogo);
 
   // Subtle hemisphere back-face dimming on the globe so front continents pop cleanly!
   float frontHemisphere = smoothstep(-0.35, 0.55, pos.z);
   float globeDim = mix(1.0, mix(0.14, 1.0, frontHemisphere), wGlobe);
-  // Ocean points stay tiny & ultra-faint during the globe act
+  // Upward scanning FTS5 / Brier calibration pulse rippling up the Act 4 Knowledge Monolith
+  float monoWave = 0.78 + 0.28 * sin(pos.y * 4.2 - uTime * 3.0);
+  float monolithPulse = mix(1.0, monoWave, wMonolith);
+  // Ocean points stay hidden during the globe act
   float isOcean = step(0.45, wGlobe) * step(aLogoKind, -0.5);
 
   float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
-  float sizeBase = useLogo > 0.5 ? 18.0 : (isOcean > 0.5 ? 3.2 : mix(9.2, 13.0, isBrand));
+  float sizeBase = useLogo > 0.5 ? (useGlobeLogo > 0.5 ? 18.0 : 15.5) : (isOcean > 0.5 ? 3.2 : mix(9.2, 13.0, isBrand));
   gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.54), 3.0, 28.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
   float finaleDim = mix(1.0, 0.34, sstep(0.84, 0.93, uScroll));
 
-  vBrand = useLogo > 0.5 ? aLogoKind : aBrand;
-  vBright = clamp(depthFactor * 0.98 * globeDim, 0.18, 1.0);
-  vAlpha = isOcean > 0.5 ? 0.0 : clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim, 0.04, 0.98);
+  vBrand = useLogo > 0.5 ? activeLogoIdx : aBrand;
+  vBright = clamp(depthFactor * 0.98 * globeDim * monolithPulse, 0.18, 1.0);
+  vAlpha = isOcean > 0.5 ? 0.0 : clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * monolithPulse, 0.04, 0.98);
 }
 `;
 
