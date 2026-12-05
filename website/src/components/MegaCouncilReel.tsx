@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { AI_BRAND_LOGOS } from '../lib/aiLogos';
 
 interface MegaCouncilReelProps {
   scrollRef: React.MutableRefObject<number>;
@@ -264,79 +265,13 @@ void main() {
 `;
 
 function drawBrandMark(ctx: CanvasRenderingContext2D, kind: number, cx: number, cy: number, r: number) {
+  const entry = AI_BRAND_LOGOS[kind] ?? AI_BRAND_LOGOS[0];
+  const p2d = new Path2D(entry.path);
+  const scale = (r * 1.85) / 24;
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (kind === 0) {
-    // Claude: radiating 10-ray starburst asterisk
-    ctx.lineWidth = r * 0.16;
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r * 0.18, Math.sin(a) * r * 0.18);
-      ctx.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
-      ctx.stroke();
-    }
-  } else if (kind === 1) {
-    // OpenAI / GPT: geometric 6-petal hexagonal knot
-    ctx.lineWidth = r * 0.14;
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34, r * 0.36, a - 0.8, a + 1.5);
-      ctx.stroke();
-    }
-  } else if (kind === 2) {
-    // Gemini: iconic 4-point curved sparkle star
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.92);
-    ctx.quadraticCurveTo(0, 0, r * 0.92, 0);
-    ctx.quadraticCurveTo(0, 0, 0, r * 0.92);
-    ctx.quadraticCurveTo(0, 0, -r * 0.92, 0);
-    ctx.quadraticCurveTo(0, 0, 0, -r * 0.92);
-    ctx.closePath();
-    ctx.fill();
-  } else if (kind === 3) {
-    // Meta / Llama: sleek geometric infinity loop
-    ctx.lineWidth = r * 0.18;
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.72, 0);
-    ctx.bezierCurveTo(-r * 0.72, -r * 0.58, -r * 0.15, -r * 0.58, 0, 0);
-    ctx.bezierCurveTo(r * 0.15, r * 0.58, r * 0.72, r * 0.58, r * 0.72, 0);
-    ctx.bezierCurveTo(r * 0.72, -r * 0.58, r * 0.15, -r * 0.58, 0, 0);
-    ctx.bezierCurveTo(-r * 0.15, r * 0.58, -r * 0.72, r * 0.58, -r * 0.72, 0);
-    ctx.stroke();
-  } else if (kind === 4) {
-    // Mistral: bold pixel-block M emblem
-    const s = r * 0.28;
-    const blocks = [
-      [-2, -1.5], [2, -1.5],
-      [-2, -0.5], [-1, -0.5], [1, -0.5], [2, -0.5],
-      [-2, 0.5], [0, 0.5], [2, 0.5],
-      [-2, 1.5], [2, 1.5],
-    ];
-    for (const [bx, by] of blocks) {
-      ctx.fillRect(bx * s - s * 0.45, by * s - s * 0.45, s * 0.9, s * 0.9);
-    }
-  } else {
-    // DeepSeek / Qwen: crisp hexagonal prism diamond
-    ctx.lineWidth = r * 0.15;
-    ctx.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2 - Math.PI / 6;
-      const x = Math.cos(a) * r * 0.82;
-      const y = Math.sin(a) * r * 0.82;
-      if (k === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.translate(cx - 12 * scale, cy - 12 * scale);
+  ctx.scale(scale, scale);
+  ctx.fill(p2d);
   ctx.restore();
 }
 
@@ -423,7 +358,31 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return s / 4294967296;
   };
 
-  // Generate evenly spaced Fibonacci-sphere landmass points grouped into regional logo clusters
+  // Build 48 randomized Voronoi cluster centers weighted by global AI market share
+  // (OpenAI 44%, Gemini 20%, Claude 16%, Meta 9%, DeepSeek 6%, Mistral 5%)
+  const pickWeightedBrand = () => {
+    const r = rand();
+    let acc = 0;
+    for (const b of AI_BRAND_LOGOS) {
+      acc += b.share;
+      if (r <= acc) return b.id;
+    }
+    return 1; // OpenAI fallback
+  };
+
+  const clusterCenters: { x: number; y: number; z: number; logo: number }[] = [];
+  for (let c = 0; c < 48; c++) {
+    const theta = rand() * Math.PI * 2;
+    const phi = Math.acos(2 * rand() - 1);
+    clusterCenters.push({
+      x: Math.sin(phi) * Math.cos(theta),
+      y: Math.cos(phi),
+      z: Math.sin(phi) * Math.sin(theta),
+      logo: pickWeightedBrand(),
+    });
+  }
+
+  // Generate evenly spaced Fibonacci-sphere landmass points snapped to nearest market-share Voronoi cluster
   const globeR = 1.66;
   const landCoords: { x: number; y: number; z: number; logo: number; isHub: boolean }[] = [];
   const sampleTotal = 6200;
@@ -436,16 +395,26 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     if (isLand(lat, lon)) {
       const phi = ((90 - lat) * Math.PI) / 180;
       const theta = ((lon + 180) * Math.PI) / 180;
-      // Regional country-style cluster assignment (distinct patches of Claude, GPT, Gemini, Llama, Mistral, DeepSeek)
-      const clusterHash = Math.abs(Math.floor((lat + 90) / 16) * 5 + Math.floor((lon + 180) / 22) * 3);
-      const logo = clusterHash % 6;
-      const isHub = n % 5 === 0;
+      const ux = -Math.sin(phi) * Math.cos(theta);
+      const uy = Math.cos(phi);
+      const uz = Math.sin(phi) * Math.sin(theta);
+
+      let bestLogo = 1;
+      let bestDot = -2;
+      for (const cc of clusterCenters) {
+        const dot = ux * cc.x + uy * cc.y + uz * cc.z;
+        if (dot > bestDot) {
+          bestDot = dot;
+          bestLogo = cc.logo;
+        }
+      }
+
       landCoords.push({
-        x: -globeR * Math.sin(phi) * Math.cos(theta),
-        y: globeR * Math.cos(phi),
-        z: globeR * Math.sin(phi) * Math.sin(theta),
-        logo,
-        isHub,
+        x: globeR * ux,
+        y: globeR * uy,
+        z: globeR * uz,
+        logo: bestLogo,
+        isHub: n % 4 === 0,
       });
     }
   }
