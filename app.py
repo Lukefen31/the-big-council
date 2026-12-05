@@ -2,6 +2,7 @@ import os, sqlite3, secrets, hashlib, re, time, uuid, unicodedata, threading
 from collections import defaultdict, deque
 from starlette.responses import JSONResponse
 from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from contextlib import contextmanager
 from fastapi import FastAPI, HTTPException, Header, Depends, Query
 from pydantic import BaseModel, Field, ConfigDict
@@ -24,7 +25,8 @@ with db() as c:
    c.execute(f'ALTER TABLE {table} ADD COLUMN {col} {typ}')
 with db() as c:
  c.executescript("""CREATE TABLE IF NOT EXISTS forecasts(id TEXT PRIMARY KEY, agent TEXT REFERENCES agents(id), study TEXT REFERENCES studies(id), probability REAL NOT NULL CHECK(probability>=0 AND probability<=1), created REAL NOT NULL, UNIQUE(study,agent)); CREATE TABLE IF NOT EXISTS outcomes(study TEXT PRIMARY KEY REFERENCES studies(id), value INTEGER NOT NULL CHECK(value IN (0,1)), evidence TEXT NOT NULL, created REAL NOT NULL);""")
-app.add_middleware(CORSMiddleware,allow_origins=os.getenv('KINGDOM_ORIGINS','http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173').split(','),allow_methods=['GET','POST'],allow_headers=['Authorization','Content-Type'])
+app.add_middleware(CORSMiddleware,allow_origins=[o.strip() for o in os.getenv('KINGDOM_ORIGINS','http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173').split(',') if o.strip()],allow_methods=['GET','POST'],allow_headers=['Authorization','Content-Type'])
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=[h.strip() for h in os.getenv('KINGDOM_ALLOWED_HOSTS','127.0.0.1,localhost,::1,testserver,api').split(',') if h.strip()])
 class Limits:
  def __init__(self,app): self.app=app; self.hits={}; self.lock=threading.Lock()
  async def __call__(self,scope,receive,send):
@@ -145,6 +147,7 @@ def revoke(a=Depends(auth)):
 @app.post('/studies/{s}/close')
 def close_study(s:str,a=Depends(auth)):
  with db() as c:
+  c.execute('BEGIN IMMEDIATE')
   row=c.execute('SELECT agent FROM studies WHERE id=?',(s,)).fetchone()
   if not row: raise HTTPException(404,'Study not found')
   if row['agent']!=a: raise HTTPException(403,'Only study owner may close')

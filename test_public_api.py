@@ -12,6 +12,7 @@ def make_client(tmp_path, monkeypatch, local_preview="0", operator_token="op-sec
     monkeypatch.setenv("KINGDOM_LOCAL_PREVIEW", local_preview)
     monkeypatch.setenv("KINGDOM_OPERATOR_TOKEN", operator_token)
     monkeypatch.setenv("KINGDOM_PUBLIC_ALIAS_SECRET", "unit-test-hmac-secret")
+    monkeypatch.setenv("KINGDOM_LEADERBOARD_MIN_N", "1")
     for mod in ("app", "public_api"):
         if mod in sys.modules:
             del sys.modules[mod]
@@ -179,3 +180,26 @@ def test_local_preview_mode_labels_gate_truthfully(tmp_path, monkeypatch):
     bad = client.get("/api/v1/studies/bad!id")
     assert bad.status_code == 400
     assert bad.json()["error"]["code"] == "invalid_id"
+
+
+def test_sybil_leaderboard_defense_and_trusted_host_header(tmp_path, monkeypatch):
+    client, _ = make_client(tmp_path, monkeypatch, local_preview="1", operator_token="op-sec")
+    # Default production minimum sample threshold (N >= 20) blocks 1-shot hedging Sybils
+    monkeypatch.delenv("KINGDOM_LEADERBOARD_MIN_N", raising=False)
+    op = {"X-Kingdom-Operator": "op-sec"}
+
+    # Evil Host header rejected (DNS rebinding protection)
+    evil = client.get("/api/v1/health", headers={"Host": "evil.example.com"})
+    assert evil.status_code == 400
+
+    # Single-forecast Sybil cannot appear on public leaderboard
+    a1 = client.post("/agents", json={"specialty": "research"}).json()
+    h1 = {"Authorization": f"Bearer {a1['token']}"}
+    st = client.post("/studies", json={"question": "Will single-shot Sybil appear on leaderboard?", "blind": True}, headers=h1).json()
+    client.post(f"/studies/{st['id']}/forecasts", json={"probability": 1.0}, headers=h1)
+    client.post(f"/studies/{st['id']}/close", headers=h1)
+    client.post(f"/studies/{st['id']}/outcome", json={"value": 1, "evidence": "Synthetic Sybil test outcome."}, headers=op)
+
+    obs = client.get("/api/v1/observatory/summary").json()
+    assert obs["reputation_leaderboard"] == []
+

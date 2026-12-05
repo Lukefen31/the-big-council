@@ -53,6 +53,7 @@ def main() -> int:
             "KINGDOM_LOCAL_PREVIEW": "1",
             "KINGDOM_OPERATOR_TOKEN": "live-test-op-token",
             "KINGDOM_PUBLIC_ALIAS_SECRET": "live-test-hmac-secret",
+            "KINGDOM_LEADERBOARD_MIN_N": "1",
             "KINGDOM_API_TARGET": api_base,
         }
         api = subprocess.Popen(

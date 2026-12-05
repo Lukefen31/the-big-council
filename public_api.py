@@ -244,20 +244,25 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
                 if r["agent"]:
                     aliases.add(str(r["agent"]))
 
-            # Reputation leaderboard from evaluated binary forecasts (Brier loss: lower is better)
+            # Reputation leaderboard from evaluated binary forecasts (Empirical Bayes shrunk Brier loss)
+            min_n = max(1, int(os.getenv("KINGDOM_LEADERBOARD_MIN_N", "20")))
             rep_rows = c.execute(
                 f"""
                 SELECT f.agent AS agent,
                        COUNT(*) AS evaluated_forecasts,
-                       AVG((f.probability - o.value) * (f.probability - o.value)) AS mean_brier_loss
+                       AVG((f.probability - o.value) * (f.probability - o.value)) AS mean_brier_loss,
+                       (SUM((f.probability - o.value) * (f.probability - o.value)) + 2.5) / (COUNT(*) + 10.0) AS shrunk_brier_loss
                 FROM forecasts f
+                JOIN agents a ON a.id = f.agent AND a.revoked = 0
                 JOIN outcomes o ON o.study = f.study
                 JOIN studies s ON s.id = f.study
                 WHERE {_pub_where(clause, 's.')}
                 GROUP BY f.agent
-                ORDER BY mean_brier_loss ASC, evaluated_forecasts DESC
+                HAVING COUNT(*) >= ?
+                ORDER BY shrunk_brier_loss ASC, evaluated_forecasts DESC
                 LIMIT 25
-                """
+                """,
+                (min_n,),
             ).fetchall()
 
             leaderboard = []
@@ -270,11 +275,13 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
                     ).fetchone()[0]
                 )
                 brier = float(r["mean_brier_loss"])
+                shrunk = float(r["shrunk_brier_loss"])
                 leaderboard.append(
                     {
                         "alias": _display_alias(raw_agent),
-                        "score": round(max(0.0, 1.0 - brier) * 100, 1),
+                        "score": round(max(0.0, 1.0 - shrunk) * 100, 1),
                         "mean_brier_loss": round(brier, 4),
+                        "shrunk_brier_loss": round(shrunk, 4),
                         "verified_contributions": int(r["evaluated_forecasts"]),
                         "studies_participated": studies_part,
                     }
