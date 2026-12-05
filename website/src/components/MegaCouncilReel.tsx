@@ -158,8 +158,8 @@ void main() {
   float isOcean = step(0.45, wGlobe) * step(aLogoKind, -0.5);
 
   float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
-  float sizeBase = useLogo > 0.5 ? 14.5 : (isOcean > 0.5 ? 4.2 : mix(9.2, 13.0, isBrand));
-  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 960.0 + 0.5), 3.0, 24.0);
+  float sizeBase = useLogo > 0.5 ? 18.0 : (isOcean > 0.5 ? 3.2 : mix(9.2, 13.0, isBrand));
+  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.54), 3.0, 28.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
   float finaleDim = mix(1.0, 0.34, sstep(0.84, 0.93, uScroll));
@@ -423,23 +423,29 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return s / 4294967296;
   };
 
-  // Pre-generate landmass coordinates for the 3D Earth Globe (Act 2)
-  const globeR = 1.62;
-  const landCoords: { x: number; y: number; z: number; logo: number }[] = [];
-  const targetLand = Math.floor(pointCount * 0.78);
-  let attempts = 0;
-  while (landCoords.length < targetLand && attempts < targetLand * 12) {
-    attempts++;
-    const lat = (Math.asin(2 * rand() - 1) * 180) / Math.PI;
-    const lon = rand() * 360 - 180;
+  // Generate evenly spaced Fibonacci-sphere landmass points grouped into regional logo clusters
+  const globeR = 1.66;
+  const landCoords: { x: number; y: number; z: number; logo: number; isHub: boolean }[] = [];
+  const sampleTotal = 6200;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let n = 0; n < sampleTotal; n++) {
+    const yNorm = 1 - (n / (sampleTotal - 1)) * 2;
+    const lat = (Math.asin(yNorm) * 180) / Math.PI;
+    const lonRad = (n * goldenAngle) % (Math.PI * 2);
+    const lon = (((lonRad * 180) / Math.PI + 540) % 360) - 180;
     if (isLand(lat, lon)) {
       const phi = ((90 - lat) * Math.PI) / 180;
       const theta = ((lon + 180) * Math.PI) / 180;
+      // Regional country-style cluster assignment (distinct patches of Claude, GPT, Gemini, Llama, Mistral, DeepSeek)
+      const clusterHash = Math.abs(Math.floor((lat + 90) / 16) * 5 + Math.floor((lon + 180) / 22) * 3);
+      const logo = clusterHash % 6;
+      const isHub = n % 5 === 0;
       landCoords.push({
         x: -globeR * Math.sin(phi) * Math.cos(theta),
         y: globeR * Math.cos(phi),
         z: globeR * Math.sin(phi) * Math.sin(theta),
-        logo: landCoords.length % 6,
+        logo,
+        isHub,
       });
     }
   }
@@ -458,13 +464,14 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     pos0[i3 + 1] = Math.sin(tAngle) * rib;
     pos0[i3 + 2] = (rand() - 0.5) * 9.0;
 
-    // 02: 3D Earth Globe where EVERY continent is made of tiny Claude/GPT/Gemini/Llama/Mistral/DeepSeek logos!
+    // 02: 3D Earth Globe where EVERY country/region is a crisp cluster of Claude/GPT/Gemini/Llama/Mistral/DeepSeek logos
     if (i < landCoords.length) {
       const pt = landCoords[i];
       pos1[i3] = pt.x;
       pos1[i3 + 1] = pt.y;
       pos1[i3 + 2] = pt.z;
       logoKinds[i] = pt.logo;
+      if (pt.isHub) brands[i] = pt.logo;
     } else {
       // Faint ocean graticule / subtle spherical shell dots
       const theta = u * Math.PI * 2;
