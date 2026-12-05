@@ -54,13 +54,13 @@ void main() {
   pos = mix(pos, aPos3, m23);
   pos = mix(pos, aPos4, m34);
 
-  float wireframeLock = sstep(0.66, 0.74, uScroll) * (1.0 - sstep(0.81, 0.88, uScroll));
-  float driftAmp = mix(0.032, 0.006, wireframeLock);
+  float lockFace = sstep(0.46, 0.54, uScroll) * (1.0 - sstep(0.62, 0.69, uScroll));
+  float driftAmp = mix(0.024, 0.006, lockFace);
   float ph = aSeed * 6.283185 + uTime * (0.45 + fract(aSeed * 17.3) * 0.4);
   pos += vec3(sin(ph + pos.y * 1.4), cos(ph * 0.8 + pos.x * 1.2), sin(ph * 0.65 + pos.z)) * driftAmp;
 
-  float spinY = mix(uTime * 0.14 + uScroll * 2.4, 0.12 * sin(uTime * 0.35), wireframeLock) + uMouse.x * 0.24;
-  float spinX = mix(0.18 + uMouse.y * 0.16, 0.16 + uMouse.y * 0.08, wireframeLock);
+  float spinY = mix(uTime * 0.22 + uScroll * 1.8, 0.22 * sin(uTime * 0.5), lockFace) + uMouse.x * 0.24;
+  float spinX = mix(0.24 + uMouse.y * 0.16, 0.08 + uMouse.y * 0.08, lockFace);
   pos = rotX(spinX) * rotY(spinY) * pos;
 
   // Lift formation into upper 58% of viewport so lower-third typography stays crisp
@@ -164,11 +164,11 @@ function createGlyphAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
 }
 
 function buildReelFormations(count: number) {
-  const pos0 = new Float32Array(count * 3);
-  const pos1 = new Float32Array(count * 3);
-  const pos2 = new Float32Array(count * 3);
-  const pos3 = new Float32Array(count * 3);
-  const pos4 = new Float32Array(count * 3);
+  const pos0 = new Float32Array(count * 3); // 01: Geometric Futuristic Code Crown
+  const pos1 = new Float32Array(count * 3); // 02: 6-Node Radial Council Web -> Central Core
+  const pos2 = new Float32Array(count * 3); // 03: 3D Code Padlock / Blind Sealed Vault
+  const pos3 = new Float32Array(count * 3); // 04: 3D Code Double-Helix (Collective Memory & Evolution)
+  const pos4 = new Float32Array(count * 3); // 05: Expansive Circular Code Portal Ring
   const seeds = new Float32Array(count);
   const brands = new Float32Array(count);
 
@@ -178,7 +178,7 @@ function buildReelFormations(count: number) {
     return s / 4294967296;
   };
 
-  const orbitAngles = [0, 1, 2, 3, 4, 5].map((k) => (k / 6) * Math.PI * 2);
+  const hexAngles = [0, 1, 2, 3, 4, 5].map((k) => (k / 6) * Math.PI * 2);
 
   for (let i = 0; i < count; i++) {
     const i3 = i * 3;
@@ -186,111 +186,208 @@ function buildReelFormations(count: number) {
     const v = rand();
     seeds[i] = u;
 
-    brands[i] = i % 27 === 0 ? i % 6 : -1.0;
+    // 96% pure monochrome white/silver/grey, 4% ultra-minimal AI brand code glyphs
+    brands[i] = i % 25 === 0 ? i % 6 : -1.0;
 
-    // --- ACT 1: Wide Horizontal Code Nebula + Crisp Horizon Line ---
-    if (i < count * 0.14) {
-      pos0[i3] = (u - 0.5) * 4.8;
-      pos0[i3 + 1] = (v - 0.5) * 0.03;
-      pos0[i3 + 2] = (rand() - 0.5) * 0.15;
+    // =========================================================================
+    // 01 // GEOMETRIC FUTURISTIC CODE CROWN (One Kingdom. Every AI.)
+    // =========================================================================
+    if (i < count * 0.34) {
+      // Lower structural hexagonal crown band (two crisp rings + lattice walls)
+      const seg = i % 6;
+      const a0 = hexAngles[seg];
+      const a1 = hexAngles[(seg + 1) % 6];
+      const r = 1.55;
+      const t = u;
+      const x = (Math.cos(a0) * (1 - t) + Math.cos(a1) * t) * r;
+      const z = (Math.sin(a0) * (1 - t) + Math.sin(a1) * t) * r;
+      const y = -0.68 + v * 0.42;
+      pos0[i3] = x;
+      pos0[i3 + 1] = y;
+      pos0[i3 + 2] = z;
+    } else if (i < count * 0.84) {
+      // 6 sharp architectural triangular crown peaks rising from the band
+      const seg = i % 6;
+      const a0 = hexAngles[seg];
+      const a1 = hexAngles[(seg + 1) % 6];
+      const aMid = (a0 + a1) * 0.5;
+      const rBase = 1.55;
+      const rPeak = 1.72;
+      const yBase = -0.26;
+      const yPeak = seg % 2 === 0 ? 1.08 : 0.76; // alternating sovereign spire heights
+
+      // Sample along the two diagonal edges and sparse interior of each spire
+      const h = u; // 0 at base, 1 at spire tip
+      const side = v < 0.5 ? 0 : 1;
+      const baseAngle = side === 0 ? a0 : a1;
+      const xBase = Math.cos(baseAngle) * rBase;
+      const zBase = Math.sin(baseAngle) * rBase;
+      const xTip = Math.cos(aMid) * rPeak;
+      const zTip = Math.sin(aMid) * rPeak;
+      const edgeJitter = (rand() - 0.5) * 0.06;
+
+      pos0[i3] = xBase + (xTip - xBase) * h + edgeJitter;
+      pos0[i3 + 1] = yBase + (yPeak - yBase) * h;
+      pos0[i3 + 2] = zBase + (zTip - zBase) * h + edgeJitter;
+      if (h > 0.9 && i % 7 === 0) brands[i] = seg; // subtle AI brand jewel at each spire tip
     } else {
-      const spreadX = (u - 0.5) * 4.4;
-      const bell = Math.exp(-spreadX * spreadX * 0.28);
-      pos0[i3] = spreadX;
-      pos0[i3 + 1] = (v - 0.5) * 1.45 * bell + (rand() - 0.5) * 0.25;
-      pos0[i3 + 2] = (rand() - 0.5) * 1.4 * bell;
+      // Central hovering keystone diamond inside the crown
+      const theta = u * Math.PI * 2;
+      const y = (v - 0.5) * 0.85;
+      const r = Math.max(0.02, (0.425 - Math.abs(y)) * 0.85);
+      pos0[i3] = Math.cos(theta) * r;
+      pos0[i3 + 1] = y + 0.12;
+      pos0[i3 + 2] = Math.sin(theta) * r;
     }
 
-    // --- ACT 2: 7-Sphere Multi-Agent Orbital Code Ring ---
-    if (i < count * 0.26) {
+    // =========================================================================
+    // 02 // 6-NODE RADIAL COUNCIL WEB -> SHARED CORE (Multi-Agent Council)
+    // =========================================================================
+    if (i < count * 0.24) {
+      // Dense central shared collective core sphere
       const theta = u * Math.PI * 2;
       const phi = Math.acos(2 * v - 1);
-      const r = 0.62 + (rand() - 0.5) * 0.05;
+      const r = 0.54 + (rand() - 0.5) * 0.04;
       pos1[i3] = r * Math.sin(phi) * Math.cos(theta);
       pos1[i3 + 1] = r * Math.cos(phi);
       pos1[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    } else if (i < count * 0.84) {
-      const k = i % 6;
-      const ang = orbitAngles[k];
-      const cx = Math.cos(ang) * 1.72;
-      const cz = Math.sin(ang) * 1.72;
-      const cy = Math.sin(ang * 2.0) * 0.18;
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const r = 0.34 + (rand() - 0.5) * 0.03;
-      pos1[i3] = cx + r * Math.sin(phi) * Math.cos(theta);
-      pos1[i3 + 1] = cy + r * Math.cos(phi);
-      pos1[i3 + 2] = cz + r * Math.sin(phi) * Math.sin(theta);
-      if (i % 19 === 0) brands[i] = k;
-    } else {
-      const a = u * Math.PI * 2;
-      const r = 1.72 + (v - 0.5) * 0.06;
-      pos1[i3] = Math.cos(a) * r;
-      pos1[i3 + 1] = Math.sin(a * 2.0) * 0.18;
-      pos1[i3 + 2] = Math.sin(a) * r;
-    }
-
-    // --- ACT 3: Symmetrical Divergence Code Wings Flanking Sealed Central Vault ---
-    if (i < count * 0.22) {
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const r = Math.cbrt(rand()) * 0.44;
-      pos2[i3] = r * Math.sin(phi) * Math.cos(theta);
-      pos2[i3 + 1] = r * Math.cos(phi);
-      pos2[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    } else {
-      const side = i % 2 === 0 ? 1 : -1;
-      const dist = 0.65 + u * 1.85;
-      const fanY = (v - 0.5) * (0.35 + dist * 0.58);
-      const waveZ = Math.sin(dist * 2.4) * 0.35 + (rand() - 0.5) * 0.35;
-      pos2[i3] = side * dist;
-      pos2[i3 + 1] = fanY;
-      pos2[i3 + 2] = waveZ;
-    }
-
-    // --- ACT 4: 3D Isometric Study Card -> 4 Vertical Code Curtains -> Server Rack ---
-    if (i < count * 0.34) {
-      const px = -1.78 + (u - 0.5) * 1.05;
-      const rowBand = Math.floor(v * 14) / 14;
-      const py = (rowBand - 0.5) * 1.45 + (rand() - 0.5) * 0.025;
-      const pz = (u - 0.5) * 0.35;
-      pos3[i3] = px;
-      pos3[i3 + 1] = py;
-      pos3[i3 + 2] = pz;
     } else if (i < count * 0.62) {
-      const slice = i % 4;
-      const sx = -0.68 + slice * 0.44 + (rand() - 0.5) * 0.03;
-      const sy = (u - 0.5) * 1.55;
-      const sz = (v - 0.5) * 0.72;
-      pos3[i3] = sx;
-      pos3[i3 + 1] = sy;
-      pos3[i3 + 2] = sz;
+      // 6 distinct AI family nodes in a wide circular amphitheater
+      const k = i % 6;
+      const ang = hexAngles[k];
+      const cx = Math.cos(ang) * 1.95;
+      const cz = Math.sin(ang) * 1.95;
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const r = 0.30 + (rand() - 0.5) * 0.03;
+      pos1[i3] = cx + r * Math.sin(phi) * Math.cos(theta);
+      pos1[i3 + 1] = r * Math.cos(phi);
+      pos1[i3 + 2] = cz + r * Math.sin(phi) * Math.sin(theta);
+      if (i % 15 === 0) brands[i] = k;
     } else {
-      const face = i % 3;
-      const rx = 1.65;
-      if (face === 0) {
-        const blade = Math.floor(v * 10) / 10;
-        pos3[i3] = rx + (u - 0.5) * 0.85;
-        pos3[i3 + 1] = (blade - 0.5) * 1.65;
-        pos3[i3 + 2] = 0.42;
-      } else if (face === 1) {
-        pos3[i3] = rx + 0.425;
-        pos3[i3 + 1] = (u - 0.5) * 1.65;
-        pos3[i3 + 2] = (v - 0.5) * 0.84;
+      // Bright dense code-stream spokes connecting all 6 AI nodes directly to the core + outer ring
+      const k = i % 6;
+      const ang = hexAngles[k];
+      if (i % 3 === 0) {
+        // Outer peer-to-peer ring connecting adjacent nodes
+        const aNext = hexAngles[(k + 1) % 6];
+        const t = u;
+        pos1[i3] = (Math.cos(ang) * (1 - t) + Math.cos(aNext) * t) * 1.95;
+        pos1[i3 + 1] = (v - 0.5) * 0.05;
+        pos1[i3 + 2] = (Math.sin(ang) * (1 - t) + Math.sin(aNext) * t) * 1.95;
       } else {
-        const pillar = i % 4;
-        pos3[i3] = rx + (pillar % 2 === 0 ? -0.425 : 0.425);
-        pos3[i3 + 1] = (u - 0.5) * 1.65;
-        pos3[i3 + 2] = pillar < 2 ? -0.42 : 0.42;
+        // Radial spoke streaming directly into the central core
+        const t = 0.28 + u * 0.72;
+        pos1[i3] = Math.cos(ang) * 1.95 * t;
+        pos1[i3 + 1] = (v - 0.5) * 0.06;
+        pos1[i3 + 2] = Math.sin(ang) * 1.95 * t;
       }
     }
 
-    // --- ACT 5: Quiet Code Starfield behind Anamorphic Wordmark ---
-    const a5 = u * Math.PI * 2;
-    const r5 = 1.15 + rand() * 3.2;
-    pos4[i3] = Math.cos(a5) * r5;
-    pos4[i3 + 1] = (v - 0.5) * 3.6;
-    pos4[i3 + 2] = (rand() - 0.5) * 2.8;
+    // =========================================================================
+    // 03 // 3D CODE PADLOCK / SEALED BLIND VAULT (Blind Deliberation)
+    // =========================================================================
+    if (i < count * 0.58) {
+      // Crisp 3D Padlock Body (rounded architectural vault box)
+      const face = i % 4;
+      const w = 1.65;
+      const h = 1.25;
+      const d = 0.56;
+      const yOff = -0.38;
+      if (face === 0 || face === 1) {
+        // Front & back faces with carved central keyhole negative space
+        const x = (u - 0.5) * w;
+        const y = (v - 0.5) * h + yOff;
+        const distKey = Math.hypot(x, y - (yOff + 0.08));
+        const inKeyhole = distKey < 0.2 || (Math.abs(x) < 0.09 && y < yOff + 0.08 && y > yOff - 0.34);
+        if (inKeyhole) {
+          // Put keyhole rim glyphs tightly around the keyhole edge so it pops!
+          const a = u * Math.PI * 2;
+          pos2[i3] = Math.cos(a) * 0.21;
+          pos2[i3 + 1] = Math.sin(a) * 0.21 + yOff + 0.08;
+          pos2[i3 + 2] = face === 0 ? d * 0.52 : -d * 0.52;
+        } else {
+          pos2[i3] = x;
+          pos2[i3 + 1] = y;
+          pos2[i3 + 2] = face === 0 ? d * 0.5 : -d * 0.5;
+        }
+      } else {
+        // Left & right structural walls
+        pos2[i3] = face === 2 ? -w * 0.5 : w * 0.5;
+        pos2[i3 + 1] = (u - 0.5) * h + yOff;
+        pos2[i3 + 2] = (v - 0.5) * d;
+      }
+    } else if (i < count * 0.86) {
+      // Iconic U-shaped 3D Padlock Shackle Arch above the vault body
+      const shackleR = 0.56;
+      const tubeR = 0.09;
+      const arch = u; // 0..0.25 left leg, 0.25..0.75 top semicircle, 0.75..1.0 right leg
+      const tubeA = v * Math.PI * 2;
+      let cx = 0;
+      let cy = 0;
+      if (arch < 0.25) {
+        cx = -shackleR;
+        cy = 0.24 + (arch / 0.25) * 0.42;
+      } else if (arch < 0.75) {
+        const theta = Math.PI - ((arch - 0.25) / 0.5) * Math.PI;
+        cx = Math.cos(theta) * shackleR;
+        cy = 0.66 + Math.sin(theta) * shackleR;
+      } else {
+        cx = shackleR;
+        cy = 0.66 - ((arch - 0.75) / 0.25) * 0.42;
+      }
+      pos2[i3] = cx + Math.cos(tubeA) * tubeR;
+      pos2[i3 + 1] = cy + (rand() - 0.5) * 0.04;
+      pos2[i3 + 2] = Math.sin(tubeA) * tubeR;
+    } else {
+      // Outer blind privacy ring orbiting the padlock
+      const a = u * Math.PI * 2;
+      const r = 1.95 + (v - 0.5) * 0.08;
+      pos2[i3] = Math.cos(a) * r;
+      pos2[i3 + 1] = -0.1 + Math.sin(a * 2.0) * 0.14;
+      pos2[i3 + 2] = Math.sin(a) * r;
+    }
+
+    // =========================================================================
+    // 04 // 3D CODE DOUBLE-HELIX (Collective Memory & Self-Evolution)
+    // =========================================================================
+    const hT = u * 2.0 - 1.0; // -1 .. +1 vertical axis
+    const turns = 2.6;
+    const hAngle = hT * Math.PI * turns;
+    if (i < count * 0.66) {
+      // Two crisp intertwined DNA code strands
+      const strand = i % 2 === 0 ? 0 : Math.PI;
+      const r = 0.96 + (v - 0.5) * 0.14;
+      pos3[i3] = Math.cos(hAngle + strand) * r;
+      pos3[i3 + 1] = hT * 1.85;
+      pos3[i3 + 2] = Math.sin(hAngle + strand) * r;
+    } else {
+      // Discrete horizontal base-pair rungs connecting the two strands
+      const rungIdx = Math.floor(u * 18) / 18;
+      const rungY = (rungIdx * 2.0 - 1.0) * 1.72;
+      const rungAng = (rungIdx * 2.0 - 1.0) * Math.PI * turns;
+      const span = (v * 2.0 - 1.0) * 0.94;
+      pos3[i3] = Math.cos(rungAng) * span;
+      pos3[i3 + 1] = rungY;
+      pos3[i3 + 2] = Math.sin(rungAng) * span;
+    }
+
+    // =========================================================================
+    // 05 // EXPANSIVE CIRCULAR CODE PORTAL RING (Enter the Kingdom)
+    // =========================================================================
+    if (i < count * 0.68) {
+      const a = u * Math.PI * 2;
+      const r = 1.85 + (v - 0.5) * 0.42;
+      pos4[i3] = Math.cos(a) * r;
+      pos4[i3 + 1] = Math.sin(a) * r;
+      pos4[i3 + 2] = (rand() - 0.5) * 0.35;
+    } else {
+      const a = u * Math.PI * 2;
+      const r = 2.1 + rand() * 2.4;
+      pos4[i3] = Math.cos(a) * r;
+      pos4[i3 + 1] = (v - 0.5) * 3.8;
+      pos4[i3 + 2] = (rand() - 0.5) * 2.4;
+    }
   }
 
   return { pos0, pos1, pos2, pos3, pos4, seeds, brands };

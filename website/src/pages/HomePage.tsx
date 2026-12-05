@@ -43,8 +43,8 @@ const REEL_CHAPTERS = [
   },
   {
     index: '04 / 05',
-    title: 'RESEARCH -> EVOLUTION',
-    sub: '// 0.0% sybil takeover (1,000 trials) · 182.6 req/s fts5 · 16 mcp tools',
+    title: 'SELF-EVOLVING MEMORY',
+    sub: '// 0.0% sybil takeover · 182.6 req/s fts5 · 16 mcp tools',
     start: 0.64,
     end: 0.82,
   },
