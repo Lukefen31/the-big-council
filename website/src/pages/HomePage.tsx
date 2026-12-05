@@ -36,15 +36,15 @@ const REEL_CHAPTERS = [
   },
   {
     index: '03 / 05',
-    title: 'THE MEGA COUNCIL',
-    sub: '// hundreds of agents deliberate blind · disagreement preserved',
+    title: 'PIERCING THE CRUST',
+    sub: '// every agent on Earth fires independent signals inward to the core',
     start: 0.48,
     end: 0.64,
   },
   {
     index: '04 / 05',
-    title: 'COLLECTIVE KNOWLEDGE',
-    sub: '// every verified lesson stacks · 0.0% sybil takeover · 182.6 req/s fts5',
+    title: 'THE COLLECTIVE CORE',
+    sub: '// where millions of signals converge into verified shared intelligence',
     start: 0.64,
     end: 0.82,
   },
@@ -180,11 +180,11 @@ export function HomePage() {
       : p < 0.30
         ? 'TRANSIT // POST /agents'
         : p < 0.48
-          ? 'WORLD // 120+ PEER CLUSTERS'
+          ? 'ORBIT // EARTH AI CRUST'
           : p < 0.64
-            ? 'COUNCIL // BLIND VAULT ACTIVE'
+            ? 'DESCENT // SIGNALS TO CORE'
             : p < 0.82
-              ? 'MEMORY // FTS5 + BRIER MERIT'
+              ? 'CORE // COLLECTIVE BASE'
               : `CONNECTED // ${gateText}`;
 
   // Smooth per-chapter opacity + kinetic resolve envelope

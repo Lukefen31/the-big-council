@@ -6,8 +6,8 @@ interface MegaCouncilReelProps {
   scrollRef: React.MutableRefObject<number>;
 }
 
-const GLYPH_COUNT = 6400;
-const LINE_SEGMENTS = 240;
+const GLYPH_COUNT = 6800;
+const LINE_SEGMENTS = 260;
 const ATLAS_CHARS = '01{}[]<>/;=+*#@:';
 
 const SHARED_TRANSFORM = `
@@ -26,46 +26,67 @@ float sstep(float e0, float e1, float x) {
   return t * t * (3.0 - 2.0 * t);
 }
 
-vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4, float aSeed, float uTime, float uScroll, vec2 uMouse, vec2 uDrag, out float m01, out float wGlobe) {
-  m01 = sstep(0.24, 0.35, uScroll);
-  float m12 = sstep(0.45, 0.56, uScroll);
-  float m23 = sstep(0.64, 0.74, uScroll);
-  float m34 = sstep(0.82, 0.90, uScroll);
-  wGlobe = m01 * (1.0 - m12);
+// Roles packed into aRole:
+// 0.0 = Earth crust landmass AI agent (logo)
+// 1.0 = Inward signal packet fired from a crust agent straight to the Earth's core!
+// 2.0 = The Earth's Core (Collective Intelligence Base — geodesic core + concentric rings)
+vec3 computeJourneyPos(
+  vec3 aTunnel,
+  vec3 aCrust,
+  vec3 aCore,
+  vec3 aFinale,
+  float aRole,
+  float aSeed,
+  float uTime,
+  float uScroll,
+  vec2 uMouse,
+  vec2 uDrag,
+  out float mGlobe,
+  out float mDive,
+  out float mCore,
+  out float mFinale
+) {
+  mGlobe  = sstep(0.22, 0.34, uScroll); // 0->1: tunnel opens into Earth globe
+  mDive   = sstep(0.46, 0.64, uScroll); // 0->1: zooming into the crust, signals fire inward
+  mCore   = sstep(0.64, 0.78, uScroll); // 0->1: arriving at the Collective Core
+  mFinale = sstep(0.84, 0.92, uScroll); // 0->1: dispersing behind AI KINGDOM wordmark
 
-  // Act 0/1: First-person tunnel fly-through along +Z
-  vec3 tunnelPos = aPos0;
-  float warpSpeed = uTime * 1.4 + uScroll * 22.0;
+  // Act 0/1: Warp Code Tunnel
+  vec3 tunnelPos = aTunnel;
+  float warpSpeed = uTime * 1.4 + uScroll * 20.0;
   tunnelPos.z = mod(tunnelPos.z + warpSpeed + 4.5, 9.0) - 4.5;
-  float breakout = mix(0.62, 1.18, sstep(0.04, 0.24, uScroll));
-  tunnelPos.xy *= breakout;
+  tunnelPos.xy *= mix(0.62, 1.18, sstep(0.04, 0.24, uScroll));
 
-  // Act 2: Rotating 3D Earth Globe of tiny AI brand logos
-  vec3 globePos = aPos1;
+  // Act 2 -> 3 -> 4: One continuous planetary structure (Crust + Signals + Core)
+  vec3 planetPos = aCrust;
 
-  // Act 3: Converging Council Arena with evenly distributed 360-deg inward code streams
-  vec3 councilPos = aPos2;
-  float streamHash = fract(sin(aSeed * 127.1 + aPos2.y * 31.7) * 43758.5453);
-  if (streamHash > 0.84) {
-    float pulseIn = fract(uTime * 0.34 + aSeed);
-    councilPos.xz *= mix(1.0, 0.18, pulseIn);
-    councilPos.y *= mix(1.0, 0.18, pulseIn);
+  if (aRole > 0.5 && aRole < 1.5) {
+    // SIGNAL PACKETS: continuously stream straight from their crust agent (r=1.66) into the Core (r=0.38)
+    float flow = fract(uTime * (0.28 + fract(aSeed * 7.3) * 0.22) + aSeed + mDive * 0.65);
+    // Ease-in acceleration as signals dive toward the core's gravity well
+    float rFrac = mix(0.99, 0.24, flow * flow * (2.0 - flow));
+    planetPos = aCrust * rFrac;
+  } else if (aRole >= 1.5) {
+    // EARTH'S CORE (Collective Intelligence Base): breathes & expands smoothly as you approach
+    float coreScale = mix(0.28, 1.0, sstep(0.44, 0.74, uScroll));
+    float pulse = 1.0 + 0.03 * sin(uTime * 2.2 + aSeed * 12.0);
+    planetPos = aCore * coreScale * pulse;
+  } else {
+    // CRUST LANDMASS AGENTS: expand gracefully outward as the camera dives inside the Earth!
+    float crustExpand = mix(1.0, 1.62, mDive);
+    planetPos = aCrust * crustExpand;
   }
 
-  // Act 4: Towering Knowledge Monolith gently breathing
-  vec3 monolithPos = aPos3;
-  monolithPos.y += sin(uTime * 0.45 + aSeed * 6.2831) * 0.03;
+  vec3 pos = mix(tunnelPos, planetPos, mGlobe);
+  pos = mix(pos, aFinale, mFinale);
 
-  vec3 pos = mix(tunnelPos, globePos, m01);
-  pos = mix(pos, councilPos, m12);
-  pos = mix(pos, monolithPos, m23);
-  pos = mix(pos, aPos4, m34);
-
-  // Interactive click-and-drag rotation (uDrag) + subtle auto-spin & pointer parallax
-  float yaw = mix(0.0, uTime * 0.18 + (uScroll - 0.35) * 1.6, m01) + uDrag.x + uMouse.x * 0.18;
-  float pitch = clamp(mix(0.0, 0.22, wGlobe) + mix(0.0, 0.18, m12 * (1.0 - m23)) - 0.12 * m23 * (1.0 - m34) + uDrag.y + uMouse.y * 0.1, -1.25, 1.25);
+  // Rotation: interactive click-and-drag (uDrag) + smooth planetary spin
+  float yaw = mix(0.0, uTime * 0.16 + (uScroll - 0.34) * 1.1, mGlobe) + uDrag.x + uMouse.x * 0.16;
+  float pitch = clamp(mix(0.0, 0.22, mGlobe * (1.0 - mCore)) + uDrag.y + uMouse.y * 0.1, -1.25, 1.25);
   pos = rotX(pitch) * rotY(yaw) * pos;
-  pos.y += mix(0.0, 0.24, m01);
+
+  // Lift slightly on globe overview, dead-center when diving into the core!
+  pos.y += mix(0.0, 0.22 * (1.0 - mDive * 0.75), mGlobe);
   return pos;
 }
 `;
@@ -73,14 +94,13 @@ vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4,
 const POINT_VS = `#version 300 es
 precision highp float;
 
-in vec3 aPos0;
-in vec3 aPos1;
-in vec3 aPos2;
-in vec3 aPos3;
-in vec3 aPos4;
+in vec3 aTunnel;
+in vec3 aCrust;
+in vec3 aCore;
+in vec3 aFinale;
+in float aRole;     // 0 = crust AI logo, 1 = inward signal code, 2 = collective core code
 in float aSeed;
-in float aBrand;    // -1 = monochrome, 0..5 = AI brand family
-in float aLogoKind; // 0..5 = AI logo index on globe landmass, -1 = ocean/grid dot
+in float aLogoKind; // 0..5 = official AI brand
 
 uniform float uTime;
 uniform float uScroll;
@@ -98,64 +118,76 @@ out float vLogoMix;
 ${SHARED_TRANSFORM}
 
 void main() {
-  float m01;
-  float wGlobe;
-  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, aSeed, uTime, uScroll, uMouse, uDrag, m01, wGlobe);
+  float mGlobe;
+  float mDive;
+  float mCore;
+  float mFinale;
+  vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, mGlobe, mDive, mCore, mFinale);
 
-  float camZ = mix(3.2, 4.25, m01);
+  // CONTINUOUS CAMERA ZOOM:
+  // Tunnel (3.2) -> Orbiting Earth Globe (4.25) -> Piercing the Crust (2.55) -> Inside the Collective Core (2.15) -> Finale (4.2)
+  float camZ = mix(3.2, 4.25, mGlobe);
+  camZ = mix(camZ, 2.35, mDive);
+  camZ = mix(camZ, 2.05, mCore);
+  camZ = mix(camZ, 4.25, mFinale);
+
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   float invZ = 1.0 / max(-viewPos.z, 0.22);
   vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.32 * invZ;
 
-  gl_Position = vec4(clip, clamp((-viewPos.z - 0.2) / 10.0, -1.0, 1.0), 1.0);
+  gl_Position = vec4(clip, clamp((-viewPos.z - 0.15) / 10.0, -1.0, 1.0), 1.0);
 
-  float nearFade = smoothstep(0.25, 1.15, -viewPos.z);
-  float depthFactor = clamp(invZ * 2.8, 0.16, 1.45);
+  // Smooth clip fade so crust logos rushing past the camera don't pop harshly
+  float nearFade = smoothstep(0.28, 1.25, -viewPos.z);
+  float depthFactor = clamp(invZ * 2.65, 0.16, 1.48);
 
-  float m12 = sstep(0.45, 0.56, uScroll);
-  float m23 = sstep(0.64, 0.74, uScroll);
-  float wCouncil = m12 * (1.0 - m23);
-  float wMonolith = m23 * (1.0 - sstep(0.82, 0.90, uScroll));
+  // Staggered per-particle smooth morph from code glyphs -> official AI logos on the Earth's crust!
+  float stagger = aSeed * 0.32;
+  float isCrust = 1.0 - step(0.5, aRole);
+  float isSignal = step(0.5, aRole) * (1.0 - step(1.5, aRole));
+  float isCore = step(1.5, aRole);
 
-  // Staggered, organic per-particle smooth morph (0.0 = code glyph, 1.0 = official AI logo)
-  float stagger = aSeed * 0.34;
-  float hasGlobeLogo = step(-0.5, aLogoKind);
-  float globeLogoMix = sstep(0.14 + stagger, 0.54 + stagger, wGlobe) * hasGlobeLogo;
-  float councilLogoHash = fract(sin(aSeed * 269.5 + aPos2.x * 19.3) * 43758.5453);
-  float hasCouncilLogo = step(0.86, councilLogoHash) * step(-0.5, aBrand);
-  float councilLogoMix = sstep(0.2 + stagger * 0.5, 0.65 + stagger * 0.5, wCouncil) * hasCouncilLogo;
-  float logoMix = clamp(max(globeLogoMix, councilLogoMix), 0.0, 1.0);
+  float logoMix = isCrust * sstep(0.14 + stagger, 0.52 + stagger, mGlobe) * (1.0 - mFinale);
   vLogoMix = logoMix;
 
-  float tick = floor(uTime * (1.0 + fract(aSeed * 13.7) * 2.0) + aSeed * 16.0);
+  float tick = floor(uTime * (1.1 + fract(aSeed * 13.7) * 2.1) + aSeed * 16.0);
   vCodeGlyph = mod(tick, 16.0);
-  float activeLogoIdx = hasGlobeLogo > 0.5 && wGlobe >= wCouncil ? aLogoKind : max(0.0, aBrand);
-  vLogoGlyph = 16.0 + activeLogoIdx;
+  vLogoGlyph = 16.0 + aLogoKind;
 
-  // Smooth hemisphere attenuation on the globe & upward verification wave on the monolith
-  float frontHemisphere = smoothstep(-0.35, 0.55, pos.z);
-  float globeDim = mix(1.0, mix(0.14, 1.0, frontHemisphere), wGlobe);
-  float monoWave = 0.78 + 0.28 * sin(pos.y * 4.2 - uTime * 3.0);
-  float monolithPulse = mix(1.0, monoWave, wMonolith);
+  // Visibility per layer across the descent:
+  // - Crust logos: bright on Globe (Act 2), gradually dim & part around the edges as you dive into the Core (Act 3->4)
+  float frontHemi = smoothstep(-0.35, 0.55, pos.z);
+  float crustGlobeAlpha = mix(0.14, 1.0, frontHemi);
+  float crustDiveFade = mix(crustGlobeAlpha, 0.34, mDive) * mix(1.0, 0.22, mCore);
 
-  // Smoothly fade out unused ocean particles as the globe forms (no hard pop!)
-  float isOcean = 1.0 - hasGlobeLogo;
-  float oceanFade = mix(1.0, 1.0 - sstep(0.12 + stagger * 0.6, 0.58 + stagger * 0.6, wGlobe), isOcean);
+  // - Inward signals: hidden during Act 2 globe overview, IGNITE as you pierce the crust (Act 3) and keep feeding the Core (Act 4)!
+  float signalVis = sstep(0.42, 0.56, uScroll) * (1.0 - mFinale);
 
-  // Smooth size interpolation from code glyph to official AI logo
-  float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
-  float codeSize = mix(9.2, 12.8, isBrand);
-  float logoSize = mix(15.5, 18.0, globeLogoMix);
+  // - Earth's Core: subtle glow inside the globe, blazes to full architectural clarity in Act 3->4!
+  float coreVis = mix(0.0, 1.0, sstep(0.38, 0.68, uScroll)) * (1.0 - mFinale * 0.7);
+  float coreWave = 0.82 + 0.24 * sin(length(pos) * 5.0 - uTime * 3.0);
+
+  // In tunnel (mGlobe < 1), all particles participate as code glyphs
+  float layerAlpha = mix(
+    1.0,
+    isCrust * crustDiveFade + isSignal * signalVis * 0.92 + isCore * coreVis * coreWave,
+    mGlobe
+  );
+
+  // Size interpolation
+  float codeSize = isCore > 0.5 ? 10.5 : (isSignal > 0.5 ? 10.0 : 9.2);
+  float logoSize = mix(17.5, 14.5, mDive);
   float sizeBase = mix(codeSize, logoSize, logoMix);
-  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.54), 3.0, 28.0);
+  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.52), 3.0, 26.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
-  float finaleDim = mix(1.0, 0.34, sstep(0.84, 0.93, uScroll));
+  float finaleDim = mix(1.0, 0.34, mFinale);
 
-  vBrand = logoMix > 0.01 ? activeLogoIdx : aBrand;
-  vBright = clamp(depthFactor * 0.98 * globeDim * monolithPulse, 0.18, 1.0);
-  vAlpha = clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * monolithPulse * oceanFade, 0.0, 0.98);
+  // Color: Crust logos = full brand color; Signals = mostly crisp white with subtle brand tint; Core = pure blazing monochrome white/silver!
+  vBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
+  vBright = clamp(depthFactor * 0.98 * (isCore > 0.5 ? 1.12 * coreWave : 1.0), 0.2, 1.0);
+  vAlpha = clamp(depthFactor * 0.92 * nearFade * bootDim * finaleDim * layerAlpha, 0.0, 0.98);
 }
 `;
 
@@ -198,15 +230,15 @@ void main() {
   vec2 tex = mix(codeTex, logoTex, vLogoMix);
 
   float core = tex.r;
-  float glow = tex.g * mix(0.34, 0.22, vLogoMix);
+  float glow = tex.g * mix(0.36, 0.22, vLogoMix);
   float mask = max(core, glow);
   if (mask < 0.05) discard;
 
   vec3 mono = vec3(vBright);
-  vec3 bCol = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), core * 0.3) : mono;
-  // Smoothly cross-fade monochrome code color into full brand logo color as vLogoMix rises
-  float colorAmount = vBrand >= 0.0 ? max(vLogoMix, step(0.0, vBrand) * (1.0 - vLogoMix) * 0.9) : 0.0;
-  vec3 tint = mix(mono, bCol, clamp(colorAmount, 0.0, 1.0));
+  vec3 bCol = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), core * 0.28) : mono;
+  float colorAmt = vBrand >= 0.0 ? mix(0.72, 1.0, vLogoMix) : 0.0;
+  vec3 tint = mix(mono, bCol, colorAmt);
+
   outColor = vec4(tint * (core + glow * 0.65), mask * vAlpha);
 }
 `;
@@ -214,11 +246,11 @@ void main() {
 const LINE_VS = `#version 300 es
 precision highp float;
 
-in vec3 aPos0;
-in vec3 aPos1;
-in vec3 aPos2;
-in vec3 aPos3;
-in vec3 aPos4;
+in vec3 aTunnel;
+in vec3 aCrust;
+in vec3 aCore;
+in vec3 aFinale;
+in float aRole;
 in float aSeed;
 
 uniform float uTime;
@@ -232,23 +264,30 @@ out float vLineAlpha;
 ${SHARED_TRANSFORM}
 
 void main() {
-  float m01;
-  float wGlobe;
-  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, 0.0, uTime, uScroll, uMouse, uDrag, m01, wGlobe);
+  float mGlobe;
+  float mDive;
+  float mCore;
+  float mFinale;
+  vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, mGlobe, mDive, mCore, mFinale);
 
-  float camZ = mix(3.2, 4.25, m01);
+  float camZ = mix(3.2, 4.25, mGlobe);
+  camZ = mix(camZ, 2.35, mDive);
+  camZ = mix(camZ, 2.05, mCore);
+  camZ = mix(camZ, 4.25, mFinale);
+
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   float invZ = 1.0 / max(-viewPos.z, 0.25);
   vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.32 * invZ;
 
-  gl_Position = vec4(clip, clamp((-viewPos.z - 0.2) / 10.0, -1.0, 1.0), 1.0);
+  gl_Position = vec4(clip, clamp((-viewPos.z - 0.15) / 10.0, -1.0, 1.0), 1.0);
 
   float nearFade = smoothstep(0.65, 1.85, -viewPos.z);
   float bootDim = mix(0.12, 1.0, sstep(0.06, 0.18, uScroll));
-  float finaleDim = mix(1.0, 0.08, sstep(0.83, 0.92, uScroll));
-  float pulse = 0.65 + 0.35 * sin(uTime * 1.1 + aSeed * 12.0);
-  vLineAlpha = clamp(invZ * 0.11 * nearFade * bootDim * finaleDim * pulse, 0.0, 0.065);
+  float diveBoost = mix(1.0, 1.5, mDive * (1.0 - mFinale));
+  float finaleDim = mix(1.0, 0.08, mFinale);
+  float pulse = 0.65 + 0.35 * sin(uTime * 1.4 + aSeed * 12.0);
+  vLineAlpha = clamp(invZ * 0.11 * nearFade * bootDim * diveBoost * finaleDim * pulse, 0.0, 0.075);
 }
 `;
 
@@ -260,7 +299,7 @@ out vec4 outColor;
 
 void main() {
   if (vLineAlpha < 0.005) discard;
-  outColor = vec4(vec3(0.55), vLineAlpha);
+  outColor = vec4(vec3(0.65), vLineAlpha);
 }
 `;
 
@@ -277,7 +316,7 @@ function drawBrandMark(ctx: CanvasRenderingContext2D, kind: number, cx: number, 
 
 function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
   const size = 1280;
-  const cell = size / 5; // 5x5 atlas: 0..15 code glyphs, 16..21 AI brand logos
+  const cell = size / 5;
   const off = document.createElement('canvas');
   off.width = size;
   off.height = size;
@@ -290,7 +329,6 @@ function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | nul
   ctx.textBaseline = 'middle';
   ctx.font = '600 156px "JetBrains Mono", "Cascadia Code", "Consolas", monospace';
 
-  // Cells 0..15: Monospace code glyphs
   for (let i = 0; i < 16; i++) {
     const c = i % 5;
     const r = Math.floor(i / 5);
@@ -308,7 +346,6 @@ function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | nul
     ctx.fillText(ATLAS_CHARS[i], x, y);
   }
 
-  // Cells 16..21: 6 Crisp AI Brand Marks (Claude, GPT, Gemini, Llama, Mistral, DeepSeek)
   for (let k = 0; k < 6; k++) {
     const idx = 16 + k;
     const c = idx % 5;
@@ -342,14 +379,13 @@ function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | nul
   return tex;
 }
 
-function buildJourneyData(pointCount: number, lineSegs: number) {
-  const pos0 = new Float32Array(pointCount * 3);
-  const pos1 = new Float32Array(pointCount * 3);
-  const pos2 = new Float32Array(pointCount * 3);
-  const pos3 = new Float32Array(pointCount * 3);
-  const pos4 = new Float32Array(pointCount * 3);
+function buildPlanetaryJourney(pointCount: number, lineSegs: number) {
+  const tunnel = new Float32Array(pointCount * 3);
+  const crust = new Float32Array(pointCount * 3);
+  const core = new Float32Array(pointCount * 3);
+  const finale = new Float32Array(pointCount * 3);
+  const roles = new Float32Array(pointCount);
   const seeds = new Float32Array(pointCount);
-  const brands = new Float32Array(pointCount);
   const logoKinds = new Float32Array(pointCount);
 
   let s = 20261205;
@@ -358,8 +394,6 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return s / 4294967296;
   };
 
-  // Assign each landmass logo independently at random weighted by global AI market share
-  // (OpenAI 44%, Gemini 20%, Claude 16%, Meta 9%, DeepSeek 6%, Mistral 5%)
   const pickWeightedBrand = () => {
     const r = rand();
     let acc = 0;
@@ -370,9 +404,9 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return 1;
   };
 
-  // Generate evenly spaced Fibonacci-sphere landmass points using real Natural Earth 110m coastlines
+  // Real Natural Earth 110m landmass points on a Fibonacci sphere
   const globeR = 1.66;
-  const landCoords: { x: number; y: number; z: number; logo: number; isHub: boolean }[] = [];
+  const landCoords: { x: number; y: number; z: number; logo: number }[] = [];
   const sampleTotal = 7800;
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   for (let n = 0; n < sampleTotal; n++) {
@@ -383,115 +417,94 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     if (isEarthLand(lat, lon)) {
       const phi = ((90 - lat) * Math.PI) / 180;
       const theta = ((lon + 180) * Math.PI) / 180;
-      const ux = -Math.sin(phi) * Math.cos(theta);
-      const uy = Math.cos(phi);
-      const uz = Math.sin(phi) * Math.sin(theta);
-
       landCoords.push({
-        x: globeR * ux,
-        y: globeR * uy,
-        z: globeR * uz,
+        x: -globeR * Math.sin(phi) * Math.cos(theta),
+        y: globeR * Math.cos(phi),
+        z: globeR * Math.sin(phi) * Math.sin(theta),
         logo: pickWeightedBrand(),
-        isHub: n % 4 === 0,
       });
     }
   }
+
+  const crustCount = Math.min(landCoords.length, Math.floor(pointCount * 0.42));
+  const signalEnd = crustCount + Math.floor(pointCount * 0.28);
 
   for (let i = 0; i < pointCount; i++) {
     const i3 = i * 3;
     const u = rand();
     const v = rand();
-    seeds[i] = u;
-    brands[i] = i % 11 === 0 ? i % 6 : -1.0;
+    seeds[i] = rand();
 
-    // 00/01: Warp Code Tunnel
+    // Act 0/1: Warp Code Tunnel
     const tAngle = u * Math.PI * 2;
     const rib = 1.44 + (i % 8 === 0 ? 0.0 : (v - 0.5) * 0.52);
-    pos0[i3] = Math.cos(tAngle) * rib;
-    pos0[i3 + 1] = Math.sin(tAngle) * rib;
-    pos0[i3 + 2] = (rand() - 0.5) * 9.0;
+    tunnel[i3] = Math.cos(tAngle) * rib;
+    tunnel[i3 + 1] = Math.sin(tAngle) * rib;
+    tunnel[i3 + 2] = (rand() - 0.5) * 9.0;
 
-    // 02: 3D Earth Globe where EVERY country/region is a crisp cluster of Claude/GPT/Gemini/Llama/Mistral/DeepSeek logos
-    if (i < landCoords.length) {
-      const pt = landCoords[i];
-      pos1[i3] = pt.x;
-      pos1[i3 + 1] = pt.y;
-      pos1[i3 + 2] = pt.z;
-      logoKinds[i] = pt.logo;
-      if (pt.isHub) brands[i] = pt.logo;
-    } else {
-      // Faint ocean graticule / subtle spherical shell dots
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      pos1[i3] = globeR * 0.99 * Math.sin(phi) * Math.cos(theta);
-      pos1[i3 + 1] = globeR * 0.99 * Math.cos(phi);
-      pos1[i3 + 2] = globeR * 0.99 * Math.sin(phi) * Math.sin(theta);
-      logoKinds[i] = -1.0;
-    }
-
-    // 03: Complete 360-deg Multi-Tiered Council Arena
-    if (i < pointCount * 0.16) {
-      const theta = rand() * Math.PI * 2;
-      const phi = Math.acos(2 * rand() - 1);
-      const r = 0.46 + (rand() - 0.5) * 0.03;
-      pos2[i3] = r * Math.sin(phi) * Math.cos(theta);
-      pos2[i3 + 1] = r * Math.cos(phi);
-      pos2[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    } else {
-      const tier = i % 4;
-      const radius = 1.12 + tier * 0.48 + (rand() - 0.5) * 0.06;
-      const tierY = -0.58 + tier * 0.36 + (rand() - 0.5) * 0.04;
-      const ang = rand() * Math.PI * 2;
-      pos2[i3] = Math.cos(ang) * radius;
-      pos2[i3 + 1] = tierY;
-      pos2[i3 + 2] = Math.sin(ang) * radius;
-    }
-
-    // 04: Towering 12-Stratum Collective Knowledge Monolith
-    if (i < pointCount * 0.74) {
-      const level = Math.floor(v * 12);
-      const normY = level / 11;
-      const w = 1.52 * (1.0 - normY * 0.62);
-      const side = i % 4;
-      const edge = (u - 0.5) * 2.0 * w;
-      const y = -1.35 + normY * 2.75 + (rand() - 0.5) * 0.04;
-      if (side === 0) {
-        pos3[i3] = edge;
-        pos3[i3 + 2] = w;
-      } else if (side === 1) {
-        pos3[i3] = edge;
-        pos3[i3 + 2] = -w;
-      } else if (side === 2) {
-        pos3[i3] = w;
-        pos3[i3 + 2] = edge;
-      } else {
-        pos3[i3] = -w;
-        pos3[i3 + 2] = edge;
-      }
-      pos3[i3 + 1] = y;
-    } else {
-      const a = u * Math.PI * 2;
-      const r = 1.78 + (rand() - 0.5) * 0.72;
-      pos3[i3] = Math.cos(a) * r;
-      pos3[i3 + 1] = (v - 0.5) * 3.0;
-      pos3[i3 + 2] = Math.sin(a) * r;
-    }
-
-    // 05: Deep Quiet Code-Field
-    const a5 = u * Math.PI * 2;
+    // Act 5: Finale deep code field
+    const a5 = rand() * Math.PI * 2;
     const r5 = 1.45 + rand() * 3.2;
-    pos4[i3] = Math.cos(a5) * r5;
-    pos4[i3 + 1] = (v - 0.5) * 3.8;
-    pos4[i3 + 2] = (rand() - 0.5) * 2.8;
+    finale[i3] = Math.cos(a5) * r5;
+    finale[i3 + 1] = (rand() - 0.5) * 3.8;
+    finale[i3 + 2] = (rand() - 0.5) * 2.8;
+
+    if (i < crustCount) {
+      // ROLE 0: Earth Crust AI Agent (official SVG logo on real continent)
+      const pt = landCoords[i];
+      roles[i] = 0.0;
+      crust[i3] = pt.x;
+      crust[i3 + 1] = pt.y;
+      crust[i3 + 2] = pt.z;
+      logoKinds[i] = pt.logo;
+    } else if (i < signalEnd) {
+      // ROLE 1: Inward Signal Packet originating from a real crust agent -> diving straight into the Earth's Core!
+      const src = landCoords[i % landCoords.length];
+      roles[i] = 1.0;
+      crust[i3] = src.x * 1.55;
+      crust[i3 + 1] = src.y * 1.55;
+      crust[i3 + 2] = src.z * 1.55;
+      logoKinds[i] = src.logo;
+    } else {
+      // ROLE 2: The Earth's Core (Collective Intelligence Base — blazing geodesic inner core + 3 orbital rings)
+      roles[i] = 2.0;
+      logoKinds[i] = pickWeightedBrand();
+      const idxCore = i - signalEnd;
+      const coreTotal = pointCount - signalEnd;
+      if (idxCore < coreTotal * 0.58) {
+        // Dense crystalline geodesic inner core sphere
+        const theta = rand() * Math.PI * 2;
+        const phi = Math.acos(2 * rand() - 1);
+        const r = 0.54 + (rand() - 0.5) * 0.08;
+        core[i3] = r * Math.sin(phi) * Math.cos(theta);
+        core[i3 + 1] = r * Math.cos(phi);
+        core[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      } else {
+        // 3 tilted concentric gyroscopic intelligence rings orbiting the core
+        const ringIdx = idxCore % 3;
+        const a = rand() * Math.PI * 2;
+        const r = 0.86 + ringIdx * 0.2 + (rand() - 0.5) * 0.04;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        const tilt = ringIdx === 0 ? 0.35 : ringIdx === 1 ? -0.65 : 1.05;
+        core[i3] = x;
+        core[i3 + 1] = -z * Math.sin(tilt);
+        core[i3 + 2] = z * Math.cos(tilt);
+      }
+      // Also park core particles near origin in crust array so transition is seamless
+      crust[i3] = core[i3] * 0.35;
+      crust[i3 + 1] = core[i3 + 1] * 0.35;
+      crust[i3 + 2] = core[i3 + 2] * 0.35;
+    }
   }
 
-  // Whisper-thin 3D depth threads (GL_LINES)
+  // Whisper-thin 3D radial signal tracks connecting crust agents directly into the Earth's Core (GL_LINES)
   const vCount = lineSegs * 2;
-  const l0 = new Float32Array(vCount * 3);
-  const l1 = new Float32Array(vCount * 3);
-  const l2 = new Float32Array(vCount * 3);
-  const l3 = new Float32Array(vCount * 3);
-  const l4 = new Float32Array(vCount * 3);
+  const lTunnel = new Float32Array(vCount * 3);
+  const lCrust = new Float32Array(vCount * 3);
+  const lCore = new Float32Array(vCount * 3);
+  const lFinale = new Float32Array(vCount * 3);
+  const lRole = new Float32Array(vCount);
   const lSeed = new Float32Array(vCount);
 
   const setSeg = (
@@ -517,64 +530,29 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     const sd = rand();
     lSeed[i * 2] = sd;
     lSeed[i * 2 + 1] = sd;
+    lRole[i * 2] = 0.0;
+    lRole[i * 2 + 1] = 0.0;
 
-    // 00/01: Subtle octagonal tunnel rings
+    // Tunnel rings
     const ring = i % 12;
     const zRing = (ring / 12 - 0.5) * 9.0;
     const a0 = ((i % 8) / 8) * Math.PI * 2;
     const a1 = (((i + 1) % 8) / 8) * Math.PI * 2;
-    setSeg(l0, i, Math.cos(a0) * 1.44, Math.sin(a0) * 1.44, zRing, Math.cos(a1) * 1.44, Math.sin(a1) * 1.44, zRing);
+    setSeg(lTunnel, i, Math.cos(a0) * 1.44, Math.sin(a0) * 1.44, zRing, Math.cos(a1) * 1.44, Math.sin(a1) * 1.44, zRing);
 
-    // 02: Subtle equatorial & meridian globe graticule rings
-    const segStep = (Math.PI * 2) / 30;
-    const k = i % 30;
-    const gRing = Math.floor(i / 30) % 8;
-    const latRad = ((gRing - 3.5) / 4.2) * (Math.PI * 0.45);
-    const rLat = globeR * Math.cos(latRad);
-    const yLat = globeR * Math.sin(latRad);
-    setSeg(
-      l1,
-      i,
-      Math.cos(k * segStep) * rLat,
-      yLat,
-      Math.sin(k * segStep) * rLat,
-      Math.cos((k + 1) * segStep) * rLat,
-      yLat,
-      Math.sin((k + 1) * segStep) * rLat,
-    );
+    // Radial signal rays from real crust landmass agents straight into the Earth's Core!
+    const src = landCoords[Math.floor((i / lineSegs) * landCoords.length)];
+    setSeg(lCrust, i, src.x, src.y, src.z, src.x * 0.22, src.y * 0.22, src.z * 0.22);
+    setSeg(lCore, i, src.x, src.y, src.z, src.x * 0.22, src.y * 0.22, src.z * 0.22);
 
-    // 03: Faint radial council spokes
-    const tier = i % 4;
-    const rad = 1.15 + tier * 0.52;
-    const ty = -0.65 + tier * 0.42;
-    const ang = (i / lineSegs) * Math.PI * 2 * 4.0;
-    setSeg(l2, i, Math.cos(ang) * rad, ty, Math.sin(ang) * rad, 0, 0, 0);
-
-    // 04: Monolith stratum edges
-    const lvl = i % 12;
-    const ny = lvl / 11;
-    const w = 1.52 * (1.0 - ny * 0.62);
-    const y = -1.35 + ny * 2.75;
-    const c = i % 4;
-    const corners = [
-      [-w, -w],
-      [w, -w],
-      [w, w],
-      [-w, w],
-    ];
-    const pA = corners[c];
-    const pB = corners[(c + 1) % 4];
-    setSeg(l3, i, pA[0], y, pA[1], pB[0], y, pB[1]);
-
-    // 05: Minimal far-field starlight threads
     const fa = rand() * Math.PI * 2;
     const fr = 2.2 + rand() * 1.8;
-    setSeg(l4, i, Math.cos(fa) * fr, Math.sin(fa) * fr, -0.5, Math.cos(fa) * (fr + 0.3), Math.sin(fa) * (fr + 0.3), -0.5);
+    setSeg(lFinale, i, Math.cos(fa) * fr, Math.sin(fa) * fr, -0.5, Math.cos(fa) * (fr + 0.3), Math.sin(fa) * (fr + 0.3), -0.5);
   }
 
   return {
-    points: { pos0, pos1, pos2, pos3, pos4, seeds, brands, logoKinds },
-    lines: { l0, l1, l2, l3, l4, lSeed, vertexCount: vCount },
+    points: { tunnel, crust, core, finale, roles, seeds, logoKinds },
+    lines: { lTunnel, lCrust, lCore, lFinale, lRole, lSeed, vertexCount: vCount },
   };
 }
 
@@ -627,7 +605,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const atlasTex = createGlyphAndLogoAtlas(gl);
     if (!atlasTex) return;
 
-    const { points, lines } = buildJourneyData(GLYPH_COUNT, LINE_SEGMENTS);
+    const { points, lines } = buildPlanetaryJourney(GLYPH_COUNT, LINE_SEGMENTS);
     const allBuffers: WebGLBuffer[] = [];
 
     const bindAttr = (prog: WebGLProgram, name: string, arr: Float32Array, size: number) => {
@@ -644,22 +622,21 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
 
     const pointVao = gl.createVertexArray();
     gl.bindVertexArray(pointVao);
-    bindAttr(pointProg, 'aPos0', points.pos0, 3);
-    bindAttr(pointProg, 'aPos1', points.pos1, 3);
-    bindAttr(pointProg, 'aPos2', points.pos2, 3);
-    bindAttr(pointProg, 'aPos3', points.pos3, 3);
-    bindAttr(pointProg, 'aPos4', points.pos4, 3);
+    bindAttr(pointProg, 'aTunnel', points.tunnel, 3);
+    bindAttr(pointProg, 'aCrust', points.crust, 3);
+    bindAttr(pointProg, 'aCore', points.core, 3);
+    bindAttr(pointProg, 'aFinale', points.finale, 3);
+    bindAttr(pointProg, 'aRole', points.roles, 1);
     bindAttr(pointProg, 'aSeed', points.seeds, 1);
-    bindAttr(pointProg, 'aBrand', points.brands, 1);
     bindAttr(pointProg, 'aLogoKind', points.logoKinds, 1);
 
     const lineVao = gl.createVertexArray();
     gl.bindVertexArray(lineVao);
-    bindAttr(lineProg, 'aPos0', lines.l0, 3);
-    bindAttr(lineProg, 'aPos1', lines.l1, 3);
-    bindAttr(lineProg, 'aPos2', lines.l2, 3);
-    bindAttr(lineProg, 'aPos3', lines.l3, 3);
-    bindAttr(lineProg, 'aPos4', lines.l4, 3);
+    bindAttr(lineProg, 'aTunnel', lines.lTunnel, 3);
+    bindAttr(lineProg, 'aCrust', lines.lCrust, 3);
+    bindAttr(lineProg, 'aCore', lines.lCore, 3);
+    bindAttr(lineProg, 'aFinale', lines.lFinale, 3);
+    bindAttr(lineProg, 'aRole', lines.lRole, 1);
     bindAttr(lineProg, 'aSeed', lines.lSeed, 1);
 
     const pUniforms = {
