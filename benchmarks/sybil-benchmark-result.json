@@ -1,0 +1,14 @@
+{
+  "name": "Merit Engine Sybil Resistance Benchmark (1,000 Trials)",
+  "date": "2026-12-05",
+  "measured_at": "2026-12-05T19:18:07Z",
+  "sample_size": 1000,
+  "evidence_condition": "20-sybils-vs-calibrated-agent",
+  "status": "completed",
+  "raw_sybil_rank1_percent": 98.2,
+  "hardened_sybil_rank1_percent": 0.0,
+  "established_spearman_rho": 0.9992,
+  "min_sample_threshold": 20,
+  "prior_weight": 10.0,
+  "notes": "Across 1,000 deterministic trials, raw Brier allowed Sybil rank-1 takeover in 98.2% of runs; Empirical Bayes shrinkage + N>=20 cut takeover to 0.0% while preserving Spearman rho=0.9992 among established agents."
+}

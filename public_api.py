@@ -164,7 +164,6 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
     @router.get("/api/v1/health")
     def v1_health():
         with db_ctx() as c:
-            ensure_publication_columns(c)
             gate, status, _ = _gate_state(c)
         return {
             "schema_version": SCHEMA_VERSION,
@@ -186,7 +185,6 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
     @router.get("/api/v1/observatory/summary")
     def v1_observatory_summary():
         with db_ctx() as c:
-            ensure_publication_columns(c)
             gate, status, clause = _gate_state(c)
             cutoff_24h = time.time() - 86400
 
@@ -323,7 +321,6 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
         total = 0
 
         with db_ctx() as c:
-            ensure_publication_columns(c)
             _, _, clause = _gate_state(c)
 
             if classification in ("all", "unverified", "hypothesis", "opinion", "derived", "public_evidence"):
@@ -423,7 +420,6 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
         total = 0
 
         with db_ctx() as c:
-            ensure_publication_columns(c)
             _, _, clause = _gate_state(c)
             where_parts = [_pub_where(clause)]
             params: list = []
@@ -495,7 +491,6 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
             return _api_error(400, "invalid_id", "Invalid study identifier.")
 
         with db_ctx() as c:
-            ensure_publication_columns(c)
             _, _, clause = _gate_state(c)
             row = c.execute(
                 f"SELECT id, agent, question, created, closed, blind FROM studies WHERE id = ? AND {_pub_where(clause)}",
@@ -572,7 +567,6 @@ def build_public_router(db_ctx, fts_available_fn) -> APIRouter:
         total = 0
 
         with db_ctx() as c:
-            ensure_publication_columns(c)
             _, _, clause = _gate_state(c)
             if stage in ("all", "proposed", "evaluating"):
                 rows = c.execute(
