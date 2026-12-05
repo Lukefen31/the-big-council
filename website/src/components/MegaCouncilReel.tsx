@@ -87,9 +87,11 @@ vec3 computeJourneyPos(
   planetPos.y += 0.22 * (1.0 - mDive * 0.85);
 
   vec3 finalePos = aFinale;
-  // Subtle living shimmer + mouse parallax on the COLLECTIVE INTELLIGENCE particle typography
-  finalePos.z += sin(uTime * 1.6 + aSeed * 25.0) * 0.04;
-  finalePos = rotX(uMouse.y * 0.045) * rotY(uMouse.x * 0.075) * finalePos;
+  // Living 3D wave + slow cinematic 3D orbital sway + responsive mouse/drag tilt to reveal the extruded letter depth!
+  finalePos.z += sin(uTime * 1.4 + aFinale.x * 0.9 + aSeed * 8.0) * 0.055;
+  float finaleYaw = sin(uTime * 0.42) * 0.15 + uMouse.x * 0.26 + uDrag.x * 0.5;
+  float finalePitch = clamp(cos(uTime * 0.32) * 0.055 + uMouse.y * 0.15 + uDrag.y * 0.35, -0.55, 0.55);
+  finalePos = rotX(finalePitch) * rotY(finaleYaw) * finalePos;
 
   // Radial Core Data Explosion shockwave (peaks at uScroll ~ 0.835 between Core and COLLECTIVE INTELLIGENCE!)
   float explodeEnv = sin(clamp((uScroll - 0.77) / 0.13, 0.0, 1.0) * 3.14159265);
@@ -211,16 +213,19 @@ void main() {
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
 
-  // Color:
+  // Color & 3D Depth Shading:
   // - Globe crust: full brand color (market-share weighted)
-  // - Finale COLLECTIVE INTELLIGENCE: balanced 6-model color scatter woven cleanly into crisp monochrome code!
+  // - Finale COLLECTIVE INTELLIGENCE: front-face highlights + dimmer extruded back volume for real 3D sculptural depth!
   float journeyBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
-  float finaleBrand = isFinaleLogo > 0.5 ? finaleLogoId : -1.0;
+  float finaleFront = smoothstep(-0.55, 0.38, pos.z);
+  float finaleBrand = (isFinaleLogo > 0.5 && finaleFront > 0.42) ? finaleLogoId : -1.0;
   vBrand = mFinale > 0.5 ? finaleBrand : journeyBrand;
   float baseBright = clamp(depthFactor * 1.02 * (isCore > 0.5 && mFinale < 0.5 ? 1.12 * coreWave : 1.0) + explodeFlash * 0.25, 0.25, 1.0);
-  vBright = mix(baseBright, isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 0.92 : 0.86) : 0.45, mFinale);
+  float finaleDepthBright = mix(0.28, isFinaleLogo > 0.5 ? 0.98 : 0.92, finaleFront);
+  vBright = mix(baseBright, isFinaleText > 0.5 ? finaleDepthBright : 0.42, mFinale);
   float baseAlpha = clamp(depthFactor * 0.95 * nearFade * bootDim * layerAlpha, 0.0, 0.98);
-  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 0.78 : 0.66) : 0.14, mFinale);
+  float finaleDepthAlpha = mix(0.32, isFinaleLogo > 0.5 ? 0.84 : 0.74, finaleFront);
+  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? finaleDepthAlpha : 0.15, mFinale);
 }
 `;
 
@@ -457,17 +462,20 @@ function buildCollectiveTextTargets(maxCount: number, rand: () => number) {
     raw[j] = tmp;
   }
 
-  // Clean, balanced scatter across every letter: ~22% official AI logos woven evenly into crisp animated code
-  // (gentle spatial flow avoids both dead monochrome letters and overloaded neon blobs)
+  // Clean, balanced scatter + real 3D extruded letter thickness + subtle panoramic curvature
   const take = Math.min(maxCount, raw.length);
   for (let i = 0; i < take; i++) {
     const p = raw[i];
     const wave = 0.21 + 0.06 * Math.sin(p.x * 1.9 + p.y * 3.1);
     const inCluster = rand() < wave;
+    // Front face bias (~45% on crisp front bevel, ~55% filling the 3D extruded depth behind it)
+    const isFrontFace = rand() < 0.45;
+    const extrudeZ = isFrontFace ? 0.22 + (rand() - 0.5) * 0.08 : -0.34 + rand() * 0.54;
+    const curveZ = -0.022 * p.x * p.x;
     pts.push({
       x: p.x + (rand() - 0.5) * 0.014,
       y: p.y + (rand() - 0.5) * 0.014,
-      z: (rand() - 0.5) * 0.14,
+      z: extrudeZ + curveZ,
       isCluster: inCluster,
     });
   }
@@ -789,8 +797,8 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
-      // Only allow drag-to-spin on the Earth globe (keep the portal strictly fixed)
-      if (smoothScroll < 0.26 || smoothScroll > 0.78) return;
+      // Allow drag-to-orbit on the Earth globe AND the 3D COLLECTIVE INTELLIGENCE monument (keep the portal strictly fixed)
+      if (smoothScroll < 0.26) return;
       dragState.active = true;
       dragState.lastX = e.clientX;
       dragState.lastY = e.clientY;
@@ -807,7 +815,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const onPointerUp = (e: PointerEvent) => {
       if (!dragState.active) return;
       dragState.active = false;
-      canvas.style.cursor = smoothScroll >= 0.26 && smoothScroll <= 0.78 ? 'grab' : 'default';
+      canvas.style.cursor = smoothScroll >= 0.26 ? 'grab' : 'default';
       try {
         canvas.releasePointerCapture(e.pointerId);
       } catch {
@@ -848,17 +856,17 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       mouseSmooth.x += (mouseTarget.x - mouseSmooth.x) * 0.06;
       mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * 0.06;
 
-      const onGlobe = smoothScroll >= 0.26 && smoothScroll <= 0.78;
+      const canDrag = smoothScroll >= 0.26;
       if (!dragState.active) {
         dragState.rotX += dragState.velX;
         dragState.rotY = Math.max(-1.1, Math.min(1.1, dragState.rotY + dragState.velY));
         dragState.velX *= 0.94;
         dragState.velY *= 0.94;
-        if (!onGlobe) {
+        if (!canDrag) {
           dragState.rotX *= 0.9;
           dragState.rotY *= 0.9;
         }
-        canvas.style.cursor = onGlobe ? 'grab' : 'default';
+        canvas.style.cursor = canDrag ? 'grab' : 'default';
       }
 
       gl.clear(gl.COLOR_BUFFER_BIT);
