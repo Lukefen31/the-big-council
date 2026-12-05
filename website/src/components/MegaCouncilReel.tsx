@@ -133,7 +133,7 @@ void main() {
 
   vBrand = useLogo > 0.5 ? aLogoKind : aBrand;
   vBright = clamp(depthFactor * 0.98 * globeDim, 0.18, 1.0);
-  vAlpha = clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * (isOcean > 0.5 ? 0.25 : 1.0), 0.04, 0.98);
+  vAlpha = isOcean > 0.5 ? 0.0 : clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim, 0.04, 0.98);
 }
 `;
 
