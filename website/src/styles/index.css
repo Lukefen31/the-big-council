@@ -877,11 +877,11 @@ textarea {
 /* Typewriter Cursor */
 .cursor-blink {
   display: inline-block;
-  width: 0.55em;
-  height: 0.9em;
+  width: 0.58em;
+  height: 0.09em;
   background: #ffffff;
-  vertical-align: -0.1em;
-  margin-left: 3px;
+  vertical-align: -0.04em;
+  margin-left: 6px;
   animation: blink-step 1s steps(2, start) infinite;
 }
 
