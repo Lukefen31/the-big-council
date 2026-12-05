@@ -123,21 +123,48 @@ export function HomePage() {
   }, [loadLive]);
 
   useEffect(() => {
-    const onScroll = () => {
+    const targetRef = { current: 0 };
+    let smooth = 0;
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const updateTarget = () => {
       const el = trackRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const maxDist = Math.max(1, el.offsetHeight - window.innerHeight);
-      const raw = Math.min(1, Math.max(0, -rect.top / maxDist));
-      scrollRef.current = raw;
-      setP(raw);
+      targetRef.current = Math.min(1, Math.max(0, -rect.top / maxDist));
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const diff = targetRef.current - smooth;
+      if (Math.abs(diff) > 0.0001) {
+        // Frame-rate independent exponential ease + velocity cap so spam-scrolling plays silky smooth
+        const ease = 1 - Math.exp(-3.4 * dt);
+        const maxStep = 0.24 * dt; // max ~24% of reel per second (~4s minimum full traversal)
+        const delta = Math.sign(diff) * Math.min(Math.abs(diff) * ease, maxStep);
+        smooth += delta;
+        scrollRef.current = smooth;
+        setP(smooth);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    updateTarget();
+    smooth = targetRef.current;
+    scrollRef.current = smooth;
+    setP(smooth);
+
+    window.addEventListener('scroll', updateTarget, { passive: true });
+    window.addEventListener('resize', updateTarget, { passive: true });
+    rafId = window.requestAnimationFrame(tick);
+
     return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', updateTarget);
+      window.removeEventListener('resize', updateTarget);
     };
   }, []);
 

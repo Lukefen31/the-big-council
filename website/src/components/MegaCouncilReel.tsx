@@ -730,7 +730,8 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
 
     const frame = (now: number) => {
       const elapsed = prefersReduced ? 0 : (now - t0) * 0.001;
-      smoothScroll += (scrollRef.current - smoothScroll) * 0.1;
+      // HomePage already applies frame-rate independent velocity-clamped smoothing; apply a subtle final micro-ease
+      smoothScroll += (scrollRef.current - smoothScroll) * 0.18;
       mouseSmooth.x += (mouseTarget.x - mouseSmooth.x) * 0.06;
       mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * 0.06;
 
