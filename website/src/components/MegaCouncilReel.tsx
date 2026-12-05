@@ -78,10 +78,11 @@ vec3 computeJourneyPos(
 
   // Rotate ONLY the Earth globe / signals / core — never the portal tunnel!
   // Smoothly align globe to the visitor's country (uTarget.x = yaw, uTarget.y = pitch) as you dive through their crust.
+  // Use a bounded sine orbit so returning to the globe later never unwinds accumulated uTime radians!
   float lockOn = sstep(0.32, 0.54, uScroll) * (1.0 - mFinale);
   float dragDamp = 1.0 - lockOn * 0.9;
-  float orbitYaw = uTarget.x - 0.55 + uTime * 0.14;
-  float yaw = mix(orbitYaw, uTarget.x, lockOn) + uDrag.x * dragDamp + uMouse.x * 0.14;
+  float idleOrbit = sin(uTime * 0.22 - 0.8) * 0.52;
+  float yaw = uTarget.x + idleOrbit * (1.0 - lockOn) + uDrag.x * dragDamp + uMouse.x * 0.14;
   float pitch = clamp(mix(uTarget.y * 0.65, uTarget.y, lockOn) + uDrag.y * dragDamp + uMouse.y * 0.08, -1.25, 1.25);
   planetPos = rotX(pitch) * rotY(yaw) * planetPos;
   planetPos.y += 0.22 * (1.0 - mDive * 0.85);
