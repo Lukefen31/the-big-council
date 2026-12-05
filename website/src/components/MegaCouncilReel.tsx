@@ -5,7 +5,7 @@ interface MegaCouncilReelProps {
 }
 
 const GLYPH_COUNT = 6400;
-const LINE_SEGMENTS = 900; // 1,800 vertices of crisp 1px 3D architectural filaments
+const LINE_SEGMENTS = 260; // Subtle whisper-thin 3D depth threads behind code glyphs
 const ATLAS_CHARS = '01{}[]<>/;=+*#@:';
 
 const SHARED_TRANSFORM = `
@@ -189,11 +189,11 @@ void main() {
 
   gl_Position = vec4(clip, clamp((-viewPos.z - 0.2) / 10.0, -1.0, 1.0), 1.0);
 
-  float nearFade = smoothstep(0.35, 1.35, -viewPos.z);
-  float bootDim = mix(0.18, 1.0, sstep(0.06, 0.18, uScroll));
-  float finaleDim = mix(1.0, 0.14, sstep(0.83, 0.92, uScroll));
-  float pulse = 0.65 + 0.35 * sin(uTime * 1.4 + aSeed * 12.0);
-  vLineAlpha = clamp(invZ * 0.38 * nearFade * bootDim * finaleDim * pulse, 0.0, 0.28);
+  float nearFade = smoothstep(0.65, 1.85, -viewPos.z);
+  float bootDim = mix(0.12, 1.0, sstep(0.06, 0.18, uScroll));
+  float finaleDim = mix(1.0, 0.08, sstep(0.83, 0.92, uScroll));
+  float pulse = 0.65 + 0.35 * sin(uTime * 1.1 + aSeed * 12.0);
+  vLineAlpha = clamp(invZ * 0.11 * nearFade * bootDim * finaleDim * pulse, 0.0, 0.065);
 }
 `;
 
@@ -204,8 +204,8 @@ in float vLineAlpha;
 out vec4 outColor;
 
 void main() {
-  if (vLineAlpha < 0.01) discard;
-  outColor = vec4(vec3(0.85), vLineAlpha);
+  if (vLineAlpha < 0.005) discard;
+  outColor = vec4(vec3(0.55), vLineAlpha);
 }
 `;
 
