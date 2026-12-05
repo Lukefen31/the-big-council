@@ -87,10 +87,10 @@ vec3 computeJourneyPos(
   planetPos.y += 0.22 * (1.0 - mDive * 0.85);
 
   vec3 finalePos = aFinale;
-  // Living 3D wave + slow cinematic 3D orbital sway + responsive mouse/drag tilt to reveal the extruded letter depth!
-  finalePos.z += sin(uTime * 1.4 + aFinale.x * 0.9 + aSeed * 8.0) * 0.055;
-  float finaleYaw = sin(uTime * 0.42) * 0.15 + uMouse.x * 0.26 + uDrag.x * 0.5;
-  float finalePitch = clamp(cos(uTime * 0.32) * 0.055 + uMouse.y * 0.15 + uDrag.y * 0.35, -0.55, 0.55);
+  // Subtle living 3D shimmer + gentle cinematic 3D sway + responsive mouse/drag tilt
+  finalePos.z += sin(uTime * 1.4 + aFinale.x * 0.9 + aSeed * 8.0) * 0.03;
+  float finaleYaw = sin(uTime * 0.42) * 0.10 + uMouse.x * 0.22 + uDrag.x * 0.5;
+  float finalePitch = clamp(cos(uTime * 0.32) * 0.04 + uMouse.y * 0.13 + uDrag.y * 0.35, -0.5, 0.5);
   finalePos = rotX(finalePitch) * rotY(finaleYaw) * finalePos;
 
   // Radial Core Data Explosion shockwave (peaks at uScroll ~ 0.835 between Core and COLLECTIVE INTELLIGENCE!)
@@ -207,7 +207,7 @@ void main() {
   float codeSize = isCore > 0.5 ? 10.5 : (isSignal > 0.5 ? 10.0 : 9.2);
   float logoSize = mix(17.5, 14.5, mDive);
   float journeySize = mix(codeSize, logoSize, globeLogoMix);
-  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 12.2 : 10.4) : 6.0;
+  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 11.0 : 9.4) : 5.8;
   float sizeBase = mix(journeySize, finaleSize, mFinale);
   gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.52), 3.0, 26.0);
 
@@ -215,17 +215,17 @@ void main() {
 
   // Color & 3D Depth Shading:
   // - Globe crust: full brand color (market-share weighted)
-  // - Finale COLLECTIVE INTELLIGENCE: front-face highlights + dimmer extruded back volume for real 3D sculptural depth!
+  // - Finale COLLECTIVE INTELLIGENCE: razor-sharp front face + subtle silver extruded back volume for crisp readability & 3D depth!
   float journeyBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
-  float finaleFront = smoothstep(-0.55, 0.38, pos.z);
-  float finaleBrand = (isFinaleLogo > 0.5 && finaleFront > 0.42) ? finaleLogoId : -1.0;
+  float finaleFront = smoothstep(-0.28, 0.18, pos.z);
+  float finaleBrand = (isFinaleLogo > 0.5 && finaleFront > 0.55) ? finaleLogoId : -1.0;
   vBrand = mFinale > 0.5 ? finaleBrand : journeyBrand;
   float baseBright = clamp(depthFactor * 1.02 * (isCore > 0.5 && mFinale < 0.5 ? 1.12 * coreWave : 1.0) + explodeFlash * 0.25, 0.25, 1.0);
-  float finaleDepthBright = mix(0.28, isFinaleLogo > 0.5 ? 0.98 : 0.92, finaleFront);
-  vBright = mix(baseBright, isFinaleText > 0.5 ? finaleDepthBright : 0.42, mFinale);
+  float finaleDepthBright = mix(0.24, isFinaleLogo > 0.5 ? 0.96 : 0.95, finaleFront);
+  vBright = mix(baseBright, isFinaleText > 0.5 ? finaleDepthBright : 0.40, mFinale);
   float baseAlpha = clamp(depthFactor * 0.95 * nearFade * bootDim * layerAlpha, 0.0, 0.98);
-  float finaleDepthAlpha = mix(0.32, isFinaleLogo > 0.5 ? 0.84 : 0.74, finaleFront);
-  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? finaleDepthAlpha : 0.15, mFinale);
+  float finaleDepthAlpha = mix(0.24, isFinaleLogo > 0.5 ? 0.86 : 0.80, finaleFront);
+  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? finaleDepthAlpha : 0.13, mFinale);
 }
 `;
 
@@ -433,9 +433,21 @@ function buildCollectiveTextTargets(maxCount: number, rand: () => number) {
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 138px "Inter", "Space Grotesk", "Segoe UI", "Arial Black", sans-serif';
-  ctx.fillText('COLLECTIVE', w / 2, 146);
-  ctx.fillText('INTELLIGENCE', w / 2, 304);
+  ctx.font = '800 124px "Inter", "Space Grotesk", "Segoe UI", "Arial Black", sans-serif';
+
+  // Draw with generous letter-spacing so every character stays razor-sharp even when tilted in 3D
+  const drawTracked = (text: string, cy: number, tracking: number) => {
+    const chars = text.split('');
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
+    let x = (w - totalW) * 0.5;
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], x + widths[i] * 0.5, cy);
+      x += widths[i] + tracking;
+    }
+  };
+  drawTracked('COLLECTIVE', 138, 16);
+  drawTracked('INTELLIGENCE', 308, 14);
 
   const img = ctx.getImageData(0, 0, w, h).data;
   const raw: { x: number; y: number }[] = [];
@@ -462,19 +474,18 @@ function buildCollectiveTextTargets(maxCount: number, rand: () => number) {
     raw[j] = tmp;
   }
 
-  // Clean, balanced scatter + real 3D extruded letter thickness + subtle panoramic curvature
+  // Clean, balanced scatter + crisp front face (70%) + subtle 3D extruded backing (30%) for both readability & depth
   const take = Math.min(maxCount, raw.length);
   for (let i = 0; i < take; i++) {
     const p = raw[i];
-    const wave = 0.21 + 0.06 * Math.sin(p.x * 1.9 + p.y * 3.1);
+    const wave = 0.21 + 0.05 * Math.sin(p.x * 1.9 + p.y * 3.1);
     const inCluster = rand() < wave;
-    // Front face bias (~45% on crisp front bevel, ~55% filling the 3D extruded depth behind it)
-    const isFrontFace = rand() < 0.45;
-    const extrudeZ = isFrontFace ? 0.22 + (rand() - 0.5) * 0.08 : -0.34 + rand() * 0.54;
-    const curveZ = -0.022 * p.x * p.x;
+    const isFrontFace = rand() < 0.7;
+    const extrudeZ = isFrontFace ? 0.18 + (rand() - 0.5) * 0.03 : -0.24 + rand() * 0.38;
+    const curveZ = -0.018 * p.x * p.x;
     pts.push({
-      x: p.x + (rand() - 0.5) * 0.014,
-      y: p.y + (rand() - 0.5) * 0.014,
+      x: p.x + (rand() - 0.5) * 0.008,
+      y: p.y + (rand() - 0.5) * 0.008,
       z: extrudeZ + curveZ,
       isCluster: inCluster,
     });
