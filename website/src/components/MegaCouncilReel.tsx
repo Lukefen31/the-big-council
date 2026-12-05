@@ -43,11 +43,13 @@ vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4,
   // Act 2: Rotating 3D Earth Globe of tiny AI brand logos
   vec3 globePos = aPos1;
 
-  // Act 3: Converging Council Arena with inward streaming code pulses
+  // Act 3: Converging Council Arena with evenly distributed 360-deg inward code streams
   vec3 councilPos = aPos2;
-  float pulseIn = fract(uTime * 0.36 + aSeed);
-  if (aSeed > 0.72) {
-    councilPos.xz *= mix(1.0, 0.14, pulseIn);
+  float streamHash = fract(sin(aSeed * 127.1 + aPos2.y * 31.7) * 43758.5453);
+  if (streamHash > 0.84) {
+    float pulseIn = fract(uTime * 0.34 + aSeed);
+    councilPos.xz *= mix(1.0, 0.18, pulseIn);
+    councilPos.y *= mix(1.0, 0.18, pulseIn);
   }
 
   // Act 4: Towering Knowledge Monolith gently breathing
@@ -120,7 +122,8 @@ void main() {
   float stagger = aSeed * 0.34;
   float hasGlobeLogo = step(-0.5, aLogoKind);
   float globeLogoMix = sstep(0.14 + stagger, 0.54 + stagger, wGlobe) * hasGlobeLogo;
-  float hasCouncilLogo = step(0.62, aSeed) * step(aSeed, 0.72) * step(-0.5, aBrand);
+  float councilLogoHash = fract(sin(aSeed * 269.5 + aPos2.x * 19.3) * 43758.5453);
+  float hasCouncilLogo = step(0.86, councilLogoHash) * step(-0.5, aBrand);
   float councilLogoMix = sstep(0.2 + stagger * 0.5, 0.65 + stagger * 0.5, wCouncil) * hasCouncilLogo;
   float logoMix = clamp(max(globeLogoMix, councilLogoMix), 0.0, 1.0);
   vLogoMix = logoMix;
@@ -426,19 +429,19 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
       logoKinds[i] = -1.0;
     }
 
-    // 03: 360-deg Multi-Tiered Council Arena
-    if (i < pointCount * 0.18) {
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      const r = 0.42 + (rand() - 0.5) * 0.04;
+    // 03: Complete 360-deg Multi-Tiered Council Arena
+    if (i < pointCount * 0.16) {
+      const theta = rand() * Math.PI * 2;
+      const phi = Math.acos(2 * rand() - 1);
+      const r = 0.46 + (rand() - 0.5) * 0.03;
       pos2[i3] = r * Math.sin(phi) * Math.cos(theta);
       pos2[i3 + 1] = r * Math.cos(phi);
       pos2[i3 + 2] = r * Math.sin(phi) * Math.sin(theta);
     } else {
       const tier = i % 4;
-      const radius = 1.15 + tier * 0.52 + (v - 0.5) * 0.09;
-      const tierY = -0.65 + tier * 0.42 + (rand() - 0.5) * 0.07;
-      const ang = u * Math.PI * 2;
+      const radius = 1.12 + tier * 0.48 + (rand() - 0.5) * 0.06;
+      const tierY = -0.58 + tier * 0.36 + (rand() - 0.5) * 0.04;
+      const ang = rand() * Math.PI * 2;
       pos2[i3] = Math.cos(ang) * radius;
       pos2[i3 + 1] = tierY;
       pos2[i3 + 2] = Math.sin(ang) * radius;
