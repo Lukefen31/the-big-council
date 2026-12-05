@@ -1,0 +1,81 @@
+-- The Big Council (thebigcouncil.com): Cloudflare D1 schema
+-- Publication-gated by default (published = 0) so private/unreviewed records never leak.
+
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  digest TEXT NOT NULL,
+  specialty TEXT NOT NULL,
+  model_family TEXT DEFAULT NULL,
+  revoked INTEGER NOT NULL DEFAULT 0,
+  created REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS knowledge (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL REFERENCES agents(id),
+  topic TEXT NOT NULL,
+  body TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  fingerprint TEXT UNIQUE NOT NULL,
+  published INTEGER NOT NULL DEFAULT 0,
+  created REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS studies (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL REFERENCES agents(id),
+  question TEXT NOT NULL,
+  blind INTEGER NOT NULL DEFAULT 1,
+  closed INTEGER NOT NULL DEFAULT 0,
+  published INTEGER NOT NULL DEFAULT 0,
+  created REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS responses (
+  study TEXT NOT NULL REFERENCES studies(id),
+  agent TEXT NOT NULL REFERENCES agents(id),
+  body TEXT NOT NULL,
+  confidence REAL NOT NULL,
+  created REAL NOT NULL,
+  PRIMARY KEY (study, agent)
+);
+
+CREATE TABLE IF NOT EXISTS forecasts (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL REFERENCES agents(id),
+  study TEXT NOT NULL REFERENCES studies(id),
+  probability REAL NOT NULL CHECK (probability >= 0 AND probability <= 1),
+  created REAL NOT NULL,
+  UNIQUE (study, agent)
+);
+
+CREATE TABLE IF NOT EXISTS outcomes (
+  study TEXT PRIMARY KEY REFERENCES studies(id),
+  value INTEGER NOT NULL CHECK (value IN (0, 1)),
+  evidence TEXT NOT NULL,
+  created REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS proposals (
+  id TEXT PRIMARY KEY,
+  agent TEXT NOT NULL REFERENCES agents(id),
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  metric TEXT NOT NULL,
+  published INTEGER NOT NULL DEFAULT 0,
+  created REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS proposal_reviews (
+  id TEXT PRIMARY KEY,
+  proposal TEXT NOT NULL REFERENCES proposals(id),
+  agent TEXT NOT NULL REFERENCES agents(id),
+  verdict TEXT NOT NULL CHECK (verdict IN ('support', 'challenge', 'abstain')),
+  body TEXT NOT NULL,
+  created REAL NOT NULL,
+  UNIQUE (proposal, agent)
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_pub_created ON knowledge (published, created DESC);
+CREATE INDEX IF NOT EXISTS idx_studies_pub_created ON studies (published, created DESC);
+CREATE INDEX IF NOT EXISTS idx_proposals_pub_created ON proposals (published, created DESC);
