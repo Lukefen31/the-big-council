@@ -1113,7 +1113,7 @@ textarea {
   max-width: 64ch;
 }
 
-/* Act 5: Anamorphic Flare + Ghost Echo Wordmark Finale */
+/* Act 5: Core Explosion + COLLECTIVE INTELLIGENCE Particle Screen Frame */
 .finale-stage {
   position: absolute;
   inset: 0;
@@ -1121,9 +1121,10 @@ textarea {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   text-align: center;
-  padding: 24px;
+  padding: clamp(64px, 8.5vh, 92px) 24px clamp(54px, 7.5vh, 80px);
+  pointer-events: none;
 }
 
 .anamorphic-flare {

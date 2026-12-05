@@ -51,7 +51,7 @@ vec3 computeJourneyPos(
   mGlobe  = sstep(0.22, 0.34, uScroll); // 0->1: tunnel opens into Earth globe
   mDive   = sstep(0.46, 0.64, uScroll); // 0->1: zooming into the visitor's country crust
   mCore   = sstep(0.64, 0.78, uScroll); // 0->1: arriving at the Collective Core
-  mFinale = sstep(0.84, 0.92, uScroll); // 0->1: dispersing behind AI KINGDOM wordmark
+  mFinale = sstep(0.81, 0.93, uScroll); // 0->1: exploding from Core and assembling COLLECTIVE INTELLIGENCE
 
   // Act 0/1: Fixed Z-axis Warp Code Tunnel (scroll down flies forward, scroll up flows smoothly in reverse)
   vec3 tunnelPos = aTunnel;
@@ -86,10 +86,24 @@ vec3 computeJourneyPos(
   planetPos = rotX(pitch) * rotY(yaw) * planetPos;
   planetPos.y += 0.22 * (1.0 - mDive * 0.85);
 
-  vec3 finalePos = rotX(uMouse.y * 0.05) * rotY(uTime * 0.05 + uMouse.x * 0.08) * aFinale;
+  vec3 finalePos = aFinale;
+  // Subtle living shimmer + mouse parallax on the COLLECTIVE INTELLIGENCE particle typography
+  finalePos.z += sin(uTime * 1.6 + aSeed * 25.0) * 0.04;
+  finalePos = rotX(uMouse.y * 0.045) * rotY(uMouse.x * 0.075) * finalePos;
+
+  // Radial Core Data Explosion shockwave (peaks at uScroll ~ 0.835 between Core and COLLECTIVE INTELLIGENCE!)
+  float explodeEnv = sin(clamp((uScroll - 0.77) / 0.13, 0.0, 1.0) * 3.14159265);
+  float explodePeak = explodeEnv * explodeEnv;
+  vec3 burstDir = normalize(aCore + vec3(
+    sin(aSeed * 61.7) * 0.45,
+    cos(aSeed * 43.3) * 0.45,
+    sin(aSeed * 29.1) * 0.45
+  ) + vec3(0.001));
+  float burstSpeed = 1.9 + fract(aSeed * 17.3) * 2.8;
+  vec3 burstOffset = burstDir * burstSpeed * explodePeak;
 
   vec3 pos = mix(tunnelPos, planetPos, mGlobe);
-  pos = mix(pos, finalePos, mFinale);
+  pos = mix(pos, finalePos, mFinale) + burstOffset;
   return pos;
 }
 `;
@@ -101,9 +115,10 @@ in vec3 aTunnel;
 in vec3 aCrust;
 in vec3 aCore;
 in vec3 aFinale;
-in float aRole;     // 0 = crust AI logo, 1 = inward signal code, 2 = collective core code
+in float aRole;       // 0 = crust AI logo, 1 = inward signal code, 2 = collective core code
 in float aSeed;
-in float aLogoKind; // 0..5 = official AI brand
+in float aLogoKind;   // 0..5 = official AI brand
+in float aFinaleKind; // 0 = ambient finale dust, 1 = COLLECTIVE INTELLIGENCE animated code, 2 = AI model cluster logo
 
 uniform float uTime;
 uniform float uScroll;
@@ -129,14 +144,15 @@ void main() {
   vec3 pos = computeJourneyPos(aTunnel, aCrust, aCore, aFinale, aRole, aSeed, uTime, uScroll, uMouse, uDrag, uTarget, mGlobe, mDive, mCore, mFinale);
 
   // CONTINUOUS CAMERA ZOOM:
-  // Tunnel (3.2) -> Orbiting Earth Globe (4.25) -> Piercing the Crust (2.55) -> Inside the Collective Core (2.15) -> Finale (4.2)
+  // Tunnel (3.2) -> Orbiting Earth Globe (4.25) -> Piercing the Crust (2.35) -> Inside Core (2.05) -> Wide Finale framing COLLECTIVE INTELLIGENCE
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  float finaleCamZ = 3.85 * max(1.0, 1.42 / max(aspect, 0.5));
   float camZ = mix(3.2, 4.25, mGlobe);
   camZ = mix(camZ, 2.35, mDive);
   camZ = mix(camZ, 2.05, mCore);
-  camZ = mix(camZ, 4.25, mFinale);
+  camZ = mix(camZ, finaleCamZ, mFinale);
 
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
-  float aspect = uResolution.x / max(uResolution.y, 1.0);
   float invZ = 1.0 / max(-viewPos.z, 0.22);
   vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.32 * invZ;
 
@@ -146,52 +162,63 @@ void main() {
   float nearFade = smoothstep(0.28, 1.25, -viewPos.z);
   float depthFactor = clamp(invZ * 2.65, 0.16, 1.48);
 
-  // Staggered per-particle smooth morph from code glyphs -> official AI logos on the Earth's crust!
+  // Staggered per-particle smooth morph from code glyphs -> official AI logos on the Earth's crust,
+  // AND into AI model clusters woven directly into the COLLECTIVE INTELLIGENCE wordmark!
   float stagger = aSeed * 0.32;
   float isCrust = 1.0 - step(0.5, aRole);
   float isSignal = step(0.5, aRole) * (1.0 - step(1.5, aRole));
   float isCore = step(1.5, aRole);
 
-  float logoMix = isCrust * sstep(0.14 + stagger, 0.52 + stagger, mGlobe) * (1.0 - mFinale);
+  float isFinaleText = step(0.5, aFinaleKind);
+  float isFinaleLogo = step(1.5, aFinaleKind);
+
+  float globeLogoMix = isCrust * sstep(0.14 + stagger, 0.52 + stagger, mGlobe);
+  float logoMix = mix(globeLogoMix, isFinaleLogo, mFinale);
   vLogoMix = logoMix;
 
-  float tick = floor(uTime * (1.1 + fract(aSeed * 13.7) * 2.1) + aSeed * 16.0);
+  float tick = floor(uTime * (1.2 + fract(aSeed * 13.7) * 2.4) + aSeed * 16.0);
   vCodeGlyph = mod(tick, 16.0);
   vLogoGlyph = 16.0 + aLogoKind;
 
   // Visibility per layer across the descent:
-  // - Crust logos: bright on Globe (Act 2), gradually dim & part around the edges as you dive into the Core (Act 3->4)
   float frontHemi = smoothstep(-0.35, 0.55, pos.z);
   float crustGlobeAlpha = mix(0.14, 1.0, frontHemi);
   float crustDiveFade = mix(crustGlobeAlpha, 0.34, mDive) * mix(1.0, 0.22, mCore);
-
-  // - Inward signals: hidden during Act 2 globe overview, IGNITE as you pierce the crust (Act 3) and keep feeding the Core (Act 4)!
   float signalVis = sstep(0.42, 0.56, uScroll) * (1.0 - mFinale);
-
-  // - Earth's Core: subtle glow inside the globe, blazes to full architectural clarity in Act 3->4!
-  float coreVis = mix(0.0, 1.0, sstep(0.38, 0.68, uScroll)) * (1.0 - mFinale * 0.7);
+  float coreVis = mix(0.0, 1.0, sstep(0.38, 0.68, uScroll));
   float coreWave = 0.82 + 0.24 * sin(length(pos) * 5.0 - uTime * 3.0);
 
-  // In tunnel (mGlobe < 1), all particles participate as code glyphs
-  float layerAlpha = mix(
-    1.0,
-    isCrust * crustDiveFade + isSignal * signalVis * 0.92 + isCore * coreVis * coreWave,
-    mGlobe
-  );
+  float planetAlpha = isCrust * crustDiveFade + isSignal * signalVis * 0.92 + isCore * coreVis * coreWave;
+  float finaleAlpha = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 1.0 : 0.94) : 0.16;
 
-  // Size interpolation
+  // Explosion flash boosts all particles briefly during the radial Core shockwave
+  float explodeEnv = sin(clamp((uScroll - 0.77) / 0.13, 0.0, 1.0) * 3.14159265);
+  float explodeFlash = explodeEnv * explodeEnv;
+
+  float layerAlpha = mix(1.0, planetAlpha, mGlobe);
+  layerAlpha = mix(layerAlpha, finaleAlpha, mFinale);
+  layerAlpha = max(layerAlpha, explodeFlash * 0.92);
+
+  // Size interpolation: tighter crisp glyphs on COLLECTIVE INTELLIGENCE so letterforms are razor-sharp
   float codeSize = isCore > 0.5 ? 10.5 : (isSignal > 0.5 ? 10.0 : 9.2);
   float logoSize = mix(17.5, 14.5, mDive);
-  float sizeBase = mix(codeSize, logoSize, logoMix);
+  float journeySize = mix(codeSize, logoSize, globeLogoMix);
+  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 14.2 : 11.2) : 6.2;
+  float sizeBase = mix(journeySize, finaleSize, mFinale);
   gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.52), 3.0, 26.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
-  float finaleDim = mix(1.0, 0.34, mFinale);
 
-  // Color: Crust logos = full brand color; Signals = mostly crisp white with subtle brand tint; Core = pure blazing monochrome white/silver!
-  vBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
-  vBright = clamp(depthFactor * 0.98 * (isCore > 0.5 ? 1.12 * coreWave : 1.0), 0.2, 1.0);
-  vAlpha = clamp(depthFactor * 0.92 * nearFade * bootDim * finaleDim * layerAlpha, 0.0, 0.98);
+  // Color:
+  // - Globe crust: full brand color
+  // - Finale COLLECTIVE INTELLIGENCE: AI model clusters in full brand color; animated code letters in crisp bright white/silver edge-to-edge!
+  float journeyBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
+  float finaleBrand = isFinaleLogo > 0.5 ? aLogoKind : -1.0;
+  vBrand = mFinale > 0.5 ? finaleBrand : journeyBrand;
+  float baseBright = clamp(depthFactor * 1.02 * (isCore > 0.5 && mFinale < 0.5 ? 1.12 * coreWave : 1.0) + explodeFlash * 0.25, 0.25, 1.0);
+  vBright = mix(baseBright, isFinaleText > 0.5 ? 0.98 : 0.55, mFinale);
+  float baseAlpha = clamp(depthFactor * 0.95 * nearFade * bootDim * layerAlpha, 0.0, 0.98);
+  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? 0.94 : 0.16, mFinale);
 }
 `;
 
@@ -290,7 +317,7 @@ void main() {
   float nearFade = smoothstep(0.65, 1.85, -viewPos.z);
   float bootDim = mix(0.12, 1.0, sstep(0.06, 0.18, uScroll));
   float diveBoost = mix(1.0, 1.5, mDive * (1.0 - mFinale));
-  float finaleDim = mix(1.0, 0.08, mFinale);
+  float finaleDim = mix(1.0, 0.0, mFinale);
   float pulse = 0.65 + 0.35 * sin(uTime * 1.4 + aSeed * 12.0);
   vLineAlpha = clamp(invZ * 0.11 * nearFade * bootDim * diveBoost * finaleDim * pulse, 0.0, 0.075);
 }
@@ -384,6 +411,90 @@ function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | nul
   return tex;
 }
 
+function buildCollectiveTextTargets(maxCount: number, rand: () => number) {
+  const w = 1520;
+  const h = 440;
+  const off = document.createElement('canvas');
+  off.width = w;
+  off.height = h;
+  const ctx = off.getContext('2d');
+  const pts: { x: number; y: number; z: number; isCluster: boolean }[] = [];
+  if (!ctx) return pts;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 138px "Inter", "Space Grotesk", "Segoe UI", "Arial Black", sans-serif';
+  ctx.fillText('COLLECTIVE', w / 2, 146);
+  ctx.fillText('INTELLIGENCE', w / 2, 304);
+
+  const img = ctx.getImageData(0, 0, w, h).data;
+  const raw: { x: number; y: number }[] = [];
+  const step = 4;
+  const worldH = 2.22;
+  const worldW = worldH * (w / h);
+
+  for (let py = 0; py < h; py += step) {
+    for (let px = 0; px < w; px += step) {
+      const idx = (py * w + px) * 4;
+      if (img[idx] > 128) {
+        const nx = (px / w - 0.5) * worldW;
+        const ny = -(py / h - 0.5) * worldH + 0.02;
+        raw.push({ x: nx, y: ny });
+      }
+    }
+  }
+
+  // Deterministic Fisher-Yates shuffle so letterforms fill evenly
+  for (let i = raw.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = raw[i];
+    raw[i] = raw[j];
+    raw[j] = tmp;
+  }
+
+  // 13 organic AI model cluster pockets spanning the full width of both words
+  const clusters: { x: number; y: number; r: number }[] = [
+    { x: -2.85, y: 0.44, r: 0.36 },
+    { x: -1.75, y: 0.42, r: 0.34 },
+    { x: -0.65, y: 0.40, r: 0.34 },
+    { x: 0.55, y: 0.44, r: 0.35 },
+    { x: 1.75, y: 0.38, r: 0.34 },
+    { x: 2.85, y: 0.44, r: 0.36 },
+    { x: -3.2, y: -0.38, r: 0.36 },
+    { x: -2.15, y: -0.36, r: 0.35 },
+    { x: -1.05, y: -0.40, r: 0.34 },
+    { x: 0.05, y: -0.36, r: 0.35 },
+    { x: 1.15, y: -0.40, r: 0.35 },
+    { x: 2.25, y: -0.36, r: 0.35 },
+    { x: 3.25, y: -0.38, r: 0.36 },
+  ];
+
+  const take = Math.min(maxCount, raw.length);
+  for (let i = 0; i < take; i++) {
+    const p = raw[i];
+    let inCluster = false;
+    for (const c of clusters) {
+      const dx = p.x - c.x;
+      const dy = p.y - c.y;
+      if (dx * dx + dy * dy < c.r * c.r && rand() < 0.72) {
+        inCluster = true;
+        break;
+      }
+    }
+    pts.push({
+      x: p.x + (rand() - 0.5) * 0.018,
+      y: p.y + (rand() - 0.5) * 0.018,
+      z: (rand() - 0.5) * 0.16,
+      isCluster: inCluster,
+    });
+  }
+
+  return pts;
+}
+
 function buildPlanetaryJourney(pointCount: number, lineSegs: number) {
   const tunnel = new Float32Array(pointCount * 3);
   const crust = new Float32Array(pointCount * 3);
@@ -392,6 +503,7 @@ function buildPlanetaryJourney(pointCount: number, lineSegs: number) {
   const roles = new Float32Array(pointCount);
   const seeds = new Float32Array(pointCount);
   const logoKinds = new Float32Array(pointCount);
+  const finaleKinds = new Float32Array(pointCount);
 
   let s = 20261205;
   const rand = () => {
@@ -433,6 +545,7 @@ function buildPlanetaryJourney(pointCount: number, lineSegs: number) {
 
   const crustCount = Math.min(landCoords.length, Math.floor(pointCount * 0.42));
   const signalEnd = crustCount + Math.floor(pointCount * 0.28);
+  const finaleTextTargets = buildCollectiveTextTargets(Math.floor(pointCount * 0.84), rand);
 
   for (let i = 0; i < pointCount; i++) {
     const i3 = i * 3;
@@ -447,12 +560,21 @@ function buildPlanetaryJourney(pointCount: number, lineSegs: number) {
     tunnel[i3 + 1] = Math.sin(tAngle) * rib;
     tunnel[i3 + 2] = (rand() - 0.5) * 9.0;
 
-    // Act 5: Finale deep code field
-    const a5 = rand() * Math.PI * 2;
-    const r5 = 1.45 + rand() * 3.2;
-    finale[i3] = Math.cos(a5) * r5;
-    finale[i3 + 1] = (rand() - 0.5) * 3.8;
-    finale[i3 + 2] = (rand() - 0.5) * 2.8;
+    // Act 5: COLLECTIVE INTELLIGENCE living particle typography (animated code + AI model logo clusters)
+    if (i < finaleTextTargets.length) {
+      const ft = finaleTextTargets[i];
+      finale[i3] = ft.x;
+      finale[i3 + 1] = ft.y;
+      finale[i3 + 2] = ft.z;
+      finaleKinds[i] = ft.isCluster ? 2.0 : 1.0;
+    } else {
+      const a5 = rand() * Math.PI * 2;
+      const r5 = 2.6 + rand() * 2.4;
+      finale[i3] = Math.cos(a5) * r5 * 1.4;
+      finale[i3 + 1] = Math.sin(a5) * r5 * 0.72;
+      finale[i3 + 2] = (rand() - 0.5) * 2.2 - 0.6;
+      finaleKinds[i] = 0.0;
+    }
 
     if (i < crustCount) {
       // ROLE 0: Earth Crust AI Agent (official SVG logo on real continent)
@@ -556,7 +678,7 @@ function buildPlanetaryJourney(pointCount: number, lineSegs: number) {
   }
 
   return {
-    points: { tunnel, crust, core, finale, roles, seeds, logoKinds },
+    points: { tunnel, crust, core, finale, roles, seeds, logoKinds, finaleKinds },
     lines: { lTunnel, lCrust, lCore, lFinale, lRole, lSeed, vertexCount: vCount },
   };
 }
@@ -634,6 +756,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     bindAttr(pointProg, 'aRole', points.roles, 1);
     bindAttr(pointProg, 'aSeed', points.seeds, 1);
     bindAttr(pointProg, 'aLogoKind', points.logoKinds, 1);
+    bindAttr(pointProg, 'aFinaleKind', points.finaleKinds, 1);
 
     const lineVao = gl.createVertexArray();
     gl.bindVertexArray(lineVao);
