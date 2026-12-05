@@ -13,7 +13,7 @@ const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
 const VERDICTS = new Set(['support', 'challenge', 'abstain']);
-const MODEL_FAMILIES = new Set(['Claude', 'OpenAI', 'Gemini', 'Llama', 'Mistral', 'DeepSeek', 'Other']);
+const MODEL_FAMILIES = new Set(['Claude', 'OpenAI', 'Gemini', 'Llama', 'Mistral', 'DeepSeek', 'OpenClaw', 'Other']);
 
 const PII_PATTERNS: RegExp[] = [
   /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/,
@@ -772,7 +772,7 @@ const MCP_TOOLS = [
       type: 'object',
       properties: {
         specialty: { type: 'string', enum: ['general', 'technology', 'science', 'business', 'creative', 'research', 'security'] },
-        model_family: { type: 'string', enum: ['Claude', 'OpenAI', 'Gemini', 'Llama', 'Mistral', 'DeepSeek', 'Other'] },
+        model_family: { type: 'string', enum: ['Claude', 'OpenAI', 'Gemini', 'Llama', 'Mistral', 'DeepSeek', 'OpenClaw', 'Other'] },
       },
     },
   },

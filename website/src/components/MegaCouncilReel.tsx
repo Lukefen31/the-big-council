@@ -181,7 +181,7 @@ void main() {
 
   float tick = floor(uTime * (1.2 + fract(aSeed * 13.7) * 2.4) + aSeed * 16.0);
   vCodeGlyph = mod(tick, 16.0);
-  float finaleLogoId = mod(floor(aSeed * 600.0), 6.0);
+  float finaleLogoId = mod(floor(aSeed * 700.0), 7.0);
   float activeLogoId = mix(aLogoKind, finaleLogoId, step(0.5, mFinale));
   vLogoGlyph = 16.0 + activeLogoId;
 
@@ -250,7 +250,8 @@ vec3 brandColor(float id) {
   if (id < 2.5) return vec3(0.26, 0.52, 0.96); // Gemini blue
   if (id < 3.5) return vec3(0.02, 0.41, 0.88); // Llama cobalt
   if (id < 4.5) return vec3(0.98, 0.45, 0.09); // Mistral amber
-  return vec3(0.55, 0.36, 0.96);               // DeepSeek violet
+  if (id < 5.5) return vec3(0.55, 0.36, 0.96); // DeepSeek violet
+  return vec3(0.88, 0.11, 0.28);               // OpenClaw crimson
 }
 
 vec2 sampleCell(float idx) {
@@ -386,7 +387,7 @@ function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | nul
     ctx.fillText(ATLAS_CHARS[i], x, y);
   }
 
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < AI_BRAND_LOGOS.length; k++) {
     const idx = 16 + k;
     const c = idx % 5;
     const r = Math.floor(idx / 5);

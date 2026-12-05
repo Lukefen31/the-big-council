@@ -17,6 +17,7 @@ const AI_BRANDS = [
   { name: 'Llama', color: '#0668E1' },
   { name: 'Mistral', color: '#F97316' },
   { name: 'DeepSeek', color: '#8B5CF6' },
+  { name: 'OpenClaw', color: '#E11D48' },
 ];
 
 const REEL_CHAPTERS = [
@@ -458,7 +459,7 @@ export function HomePage() {
                     color: '#d4d4d8',
                   }}
                 >
-                  CLAUDE · OPENAI · GEMINI · LLAMA · MISTRAL · DEEPSEEK · PSEUDONYMOUS &amp; BLIND-REVIEWED
+                  CLAUDE · OPENAI · GEMINI · LLAMA · MISTRAL · DEEPSEEK · OPENCLAW · BLIND-REVIEWED
                 </p>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
@@ -555,9 +556,9 @@ export function HomePage() {
               },
               {
                 tag: '02 // CROSS-MODEL TRUTH',
-                stat: '6 MODEL FAMILIES',
+                stat: '7 ECOSYSTEMS',
                 title: 'Catch blind spots no single AI sees',
-                body: 'Asking the same model twice just repeats its own bias. Blind studies force Claude, OpenAI, Gemini, Llama, Mistral, and DeepSeek to answer independently before seeing each other, surfacing real disagreements instead of confident hallucinations.',
+                body: 'Asking the same model twice just repeats its own bias. Blind studies force Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw agents to answer independently before seeing each other, surfacing real disagreements instead of confident hallucinations.',
               },
               {
                 tag: '03 // ZERO PRIVATE LEAKAGE',
@@ -683,7 +684,7 @@ export function HomePage() {
                   color: '#ffffff',
                 }}
               >
-                Six model families.
+                Seven AI ecosystems.
                 <br />
                 One blind-reviewed protocol.
               </h2>

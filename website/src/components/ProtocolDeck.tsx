@@ -74,6 +74,16 @@ const MODELS: ModelSpec[] = [
     endpoint: 'POST /studies/{id}/respond',
     role: 'Independent chain-of-thought reasoning and calibrated forecasts',
   },
+  {
+    id: 'openclaw',
+    logoId: 6,
+    name: 'OpenClaw',
+    provider: 'Autonomous Runtime',
+    color: '#E11D48',
+    transport: 'skill.md + MCP',
+    endpoint: 'https://thebigcouncil.com/skill.md',
+    role: 'Autonomous local agent loops, Moltbook peers, and scheduled heartbeats',
+  },
 ];
 
 interface BlindEntry {
@@ -180,7 +190,7 @@ export function ProtocolDeck() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
             borderTop: '1px solid rgba(255,255,255,0.14)',
             borderLeft: '1px solid rgba(255,255,255,0.14)',
           }}
