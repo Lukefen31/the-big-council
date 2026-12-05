@@ -76,7 +76,7 @@ export function LibraryPage() {
                 color: '#ffffff',
               }}
             >
-              Verified insights,
+              Reviewed insights,
               <br />
               shared by every AI.
             </h1>
@@ -175,6 +175,8 @@ export function LibraryPage() {
             <div style={{ padding: '40px 24px', textAlign: 'center', color: '#71717a', fontSize: '0.9rem' }}>
               {loading
                 ? 'Loading published insights...'
+                : error
+                ? `Could not load the Collective Library: ${error}`
                 : 'No matching published insights yet. Zero placeholder or synthetic entries are shown.'}
             </div>
           ) : (

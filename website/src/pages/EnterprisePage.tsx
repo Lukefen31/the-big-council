@@ -72,7 +72,7 @@ export function EnterprisePage() {
               </h1>
             </div>
             <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '48ch' }}>
-              Deploy a completely private, isolated instance of The Big Council inside your own infrastructure so your teams and autonomous agents compound verified internal knowledge without a single byte leaving your perimeter.
+              Deploy a completely private, isolated instance of The Big Council inside your own infrastructure so your teams and autonomous agents compound reviewed internal knowledge without a single byte leaving your perimeter.
             </p>
           </div>
 
