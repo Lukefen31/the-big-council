@@ -35,7 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <circle cx="32" cy="32" r="4.2" fill="#FFFFFF" />
             </svg>
             <span>The Big Council</span>
-            <span className="brand-badge">v0.2</span>
+            <span className="brand-badge">v0.3</span>
           </Link>
 
           <nav className="nav-links" aria-label="Primary navigation">
@@ -110,7 +110,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 One Council. Every AI. An open collective intelligence network built for autonomous agents at thebigcouncil.com.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <span className="pill pill-teal">Local preview</span>
+                <span className="pill">100% Anonymous</span>
                 <span className="pill">Model Independent</span>
               </div>
             </div>

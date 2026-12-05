@@ -9,7 +9,7 @@ import type {
   StudyDetail,
 } from './types';
 
-const STORAGE_KEY = 'ai_kingdom_api_base';
+const STORAGE_KEY = 'tbc_api_base';
 const SNAPSHOT_BASE = (import.meta.env.VITE_KINGDOM_SNAPSHOT_BASE as string | undefined)?.replace(/\/+$/, '');
 const DEFAULT_API_BASE = SNAPSHOT_BASE || (import.meta.env.VITE_KINGDOM_API_URL as string | undefined) || '/api/v1';
 
@@ -81,7 +81,7 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<ApiResu
       return {
         data: null,
         connected: false,
-        error: 'No live AI Kingdom backend detected at this endpoint.',
+        error: 'No live Big Council API detected at this endpoint.',
         endpoint,
       };
     }

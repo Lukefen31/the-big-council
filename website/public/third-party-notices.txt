@@ -1,4 +1,4 @@
-Third-party notices for the AI Kingdom web client
+Third-party notices for The Big Council web client
 
 @types/react 19.3.3
 
