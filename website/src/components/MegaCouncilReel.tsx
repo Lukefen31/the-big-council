@@ -5,8 +5,44 @@ interface MegaCouncilReelProps {
 }
 
 const GLYPH_COUNT = 6400;
-const LINE_SEGMENTS = 260; // Subtle whisper-thin 3D depth threads behind code glyphs
+const LINE_SEGMENTS = 240;
 const ATLAS_CHARS = '01{}[]<>/;=+*#@:';
+
+// Coarse, accurate lat/lon bounding ellipses & polygons for the 6 inhabited continents
+// Returns true if (latDeg in -90..90, lonDeg in -180..180) falls on landmass
+function isLand(lat: number, lon: number): boolean {
+  const inEllipse = (la: number, lo: number, rLa: number, rLo: number, tilt = 0) => {
+    const dLa = lat - la;
+    const dLo = lon - lo;
+    const x = dLo * Math.cos(tilt) - dLa * Math.sin(tilt);
+    const y = dLo * Math.sin(tilt) + dLa * Math.cos(tilt);
+    return (x * x) / (rLo * rLo) + (y * y) / (rLa * rLa) <= 1.0;
+  };
+  // North America
+  if (inEllipse(47, -104, 21, 30, -0.25) || inEllipse(24, -99, 10, 12, -0.4) || inEllipse(63, -150, 7, 16, 0)) return true;
+  // Greenland
+  if (inEllipse(72, -42, 9, 14, 0.2)) return true;
+  // South America
+  if (inEllipse(-13, -60, 21, 16, 0.25) || inEllipse(-38, -67, 15, 7, 0.15)) return true;
+  // Europe
+  if (inEllipse(51, 14, 13, 21, 0.15) || inEllipse(62, 18, 8, 12, 0.2)) return true;
+  // Africa
+  if (inEllipse(12, 16, 20, 24, 0.05) || inEllipse(-14, 25, 19, 13, -0.1)) return true;
+  // Asia + Middle East + India + SE Asia
+  if (
+    inEllipse(54, 88, 20, 52, -0.05) ||
+    inEllipse(34, 102, 16, 24, 0) ||
+    inEllipse(24, 48, 10, 14, 0.2) ||
+    inEllipse(19, 78, 11, 8, 0) ||
+    inEllipse(14, 103, 9, 9, 0) ||
+    inEllipse(37, 139, 6, 4, 0.5)
+  ) {
+    return true;
+  }
+  // Australia & Indonesia
+  if (inEllipse(-25, 134, 12, 19, -0.1) || inEllipse(-4, 118, 5, 16, 0)) return true;
+  return false;
+}
 
 const SHARED_TRANSFORM = `
 mat3 rotY(float a) {
@@ -24,11 +60,12 @@ float sstep(float e0, float e1, float x) {
   return t * t * (3.0 - 2.0 * t);
 }
 
-vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4, float aSeed, float uTime, float uScroll, vec2 uMouse, out float m01) {
-  m01 = sstep(0.24, 0.36, uScroll);
+vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4, float aSeed, float uTime, float uScroll, vec2 uMouse, out float m01, out float wGlobe) {
+  m01 = sstep(0.24, 0.35, uScroll);
   float m12 = sstep(0.45, 0.56, uScroll);
   float m23 = sstep(0.64, 0.74, uScroll);
   float m34 = sstep(0.82, 0.90, uScroll);
+  wGlobe = m01 * (1.0 - m12);
 
   // Act 0/1: First-person tunnel fly-through along +Z
   vec3 tunnelPos = aPos0;
@@ -37,10 +74,8 @@ vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4,
   float breakout = mix(0.62, 1.18, sstep(0.04, 0.24, uScroll));
   tunnelPos.xy *= breakout;
 
-  // Act 2: Glide forward over the vast 3D world of 120+ agent clusters
-  vec3 worldPos = aPos1;
-  float worldGlide = (uScroll - 0.30) * 6.5 + uTime * 0.24;
-  worldPos.z = mod(worldPos.z + worldGlide + 4.5, 9.0) - 4.5;
+  // Act 2: Rotating 3D Earth Globe of tiny AI brand logos
+  vec3 globePos = aPos1;
 
   // Act 3: Converging Council Arena with inward streaming code pulses
   vec3 councilPos = aPos2;
@@ -51,17 +86,18 @@ vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4,
 
   // Act 4: Towering Knowledge Monolith gently breathing
   vec3 monolithPos = aPos3;
-  monolithPos.y += sin(uTime * 0.45 + aSeed * 6.2831) * 0.035;
+  monolithPos.y += sin(uTime * 0.45 + aSeed * 6.2831) * 0.03;
 
-  vec3 pos = mix(tunnelPos, worldPos, m01);
+  vec3 pos = mix(tunnelPos, globePos, m01);
   pos = mix(pos, councilPos, m12);
   pos = mix(pos, monolithPos, m23);
   pos = mix(pos, aPos4, m34);
 
-  float yaw = mix(0.0, uTime * 0.13 + uScroll * 1.4, m01) + uMouse.x * 0.24;
-  float pitch = mix(0.0, 0.28, m01 * (1.0 - m23)) - 0.12 * m23 * (1.0 - m34) + uMouse.y * 0.14;
+  // Smooth globe spin in Act 2; calm orbital pan in Acts 3/4
+  float yaw = mix(0.0, uTime * 0.22 + (uScroll - 0.35) * 1.8, m01) + uMouse.x * 0.32;
+  float pitch = mix(0.0, 0.22, wGlobe) + mix(0.0, 0.18, m12 * (1.0 - m23)) - 0.12 * m23 * (1.0 - m34) + uMouse.y * 0.16;
   pos = rotX(pitch) * rotY(yaw) * pos;
-  pos.y += mix(0.0, 0.22, m01);
+  pos.y += mix(0.0, 0.24, m01);
   return pos;
 }
 `;
@@ -75,7 +111,8 @@ in vec3 aPos2;
 in vec3 aPos3;
 in vec3 aPos4;
 in float aSeed;
-in float aBrand;
+in float aBrand;    // -1 = monochrome, 0..5 = AI brand family
+in float aLogoKind; // 0..5 = AI logo index on globe landmass, -1 = ocean/grid dot
 
 uniform float uTime;
 uniform float uScroll;
@@ -86,36 +123,50 @@ out float vBrand;
 out float vAlpha;
 out float vBright;
 out float vGlyph;
+out float vIsGlobeLogo;
 
 ${SHARED_TRANSFORM}
 
 void main() {
   float m01;
-  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, aSeed, uTime, uScroll, uMouse, m01);
+  float wGlobe;
+  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, aSeed, uTime, uScroll, uMouse, m01, wGlobe);
 
-  float camZ = mix(3.2, 4.35, m01);
+  float camZ = mix(3.2, 4.25, m01);
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   float invZ = 1.0 / max(-viewPos.z, 0.22);
-  vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.28 * invZ;
+  vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.32 * invZ;
 
   gl_Position = vec4(clip, clamp((-viewPos.z - 0.2) / 10.0, -1.0, 1.0), 1.0);
 
   float nearFade = smoothstep(0.25, 1.15, -viewPos.z);
-  float depthFactor = clamp(invZ * 2.8, 0.18, 1.45);
-  float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
-  float sizeBase = mix(9.5, 13.5, isBrand);
-  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 960.0 + 0.52), 6.0, 24.0);
+  float depthFactor = clamp(invZ * 2.8, 0.16, 1.45);
+
+  // In Act 2 (Globe), landmass points switch from code glyphs (0..15) to crisp AI brand logos (16..21)!
+  float useLogo = step(0.45, wGlobe) * step(-0.5, aLogoKind);
+  vIsGlobeLogo = useLogo;
 
   float tick = floor(uTime * (1.0 + fract(aSeed * 13.7) * 2.0) + aSeed * 16.0);
-  vGlyph = mod(tick, 16.0);
+  float codeIdx = mod(tick, 16.0);
+  vGlyph = mix(codeIdx, 16.0 + aLogoKind, useLogo);
+
+  // Subtle hemisphere back-face dimming on the globe so front continents pop cleanly!
+  float frontHemisphere = smoothstep(-0.35, 0.55, pos.z);
+  float globeDim = mix(1.0, mix(0.14, 1.0, frontHemisphere), wGlobe);
+  // Ocean points stay tiny & ultra-faint during the globe act
+  float isOcean = step(0.45, wGlobe) * step(aLogoKind, -0.5);
+
+  float isBrand = aBrand >= 0.0 ? 1.0 : 0.0;
+  float sizeBase = useLogo > 0.5 ? 14.5 : (isOcean > 0.5 ? 4.2 : mix(9.2, 13.0, isBrand));
+  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 960.0 + 0.5), 3.0, 24.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
   float finaleDim = mix(1.0, 0.34, sstep(0.84, 0.93, uScroll));
 
-  vBrand = aBrand;
-  vBright = clamp(depthFactor * 0.98, 0.24, 1.0);
-  vAlpha = clamp(depthFactor * 0.88 * nearFade * bootDim * finaleDim, 0.05, 0.96);
+  vBrand = useLogo > 0.5 ? (aBrand >= 0.0 ? aLogoKind : -1.0) : aBrand;
+  vBright = clamp(depthFactor * 0.98 * globeDim, 0.18, 1.0);
+  vAlpha = clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * (isOcean > 0.5 ? 0.25 : 1.0), 0.04, 0.98);
 }
 `;
 
@@ -128,33 +179,35 @@ in float vBrand;
 in float vAlpha;
 in float vBright;
 in float vGlyph;
+in float vIsGlobeLogo;
 
 out vec4 outColor;
 
 vec3 brandColor(float id) {
-  if (id < 0.5) return vec3(0.85, 0.47, 0.34);
-  if (id < 1.5) return vec3(0.06, 0.64, 0.50);
-  if (id < 2.5) return vec3(0.26, 0.52, 0.96);
-  if (id < 3.5) return vec3(0.02, 0.41, 0.88);
-  if (id < 4.5) return vec3(0.98, 0.45, 0.09);
-  return vec3(0.55, 0.36, 0.96);
+  if (id < 0.5) return vec3(0.85, 0.47, 0.34); // Claude terracotta
+  if (id < 1.5) return vec3(0.06, 0.64, 0.50); // OpenAI emerald
+  if (id < 2.5) return vec3(0.26, 0.52, 0.96); // Gemini blue
+  if (id < 3.5) return vec3(0.02, 0.41, 0.88); // Llama cobalt
+  if (id < 4.5) return vec3(0.98, 0.45, 0.09); // Mistral amber
+  return vec3(0.55, 0.36, 0.96);               // DeepSeek violet
 }
 
 void main() {
   float idx = floor(vGlyph + 0.5);
-  float col = mod(idx, 4.0);
-  float row = floor(idx / 4.0);
-  vec2 atlasUv = (vec2(col, row) + gl_PointCoord) / 4.0;
+  float col = mod(idx, 5.0);
+  float row = floor(idx / 5.0);
+  vec2 atlasUv = (vec2(col, row) + gl_PointCoord) / 5.0;
 
   vec2 tex = texture(uAtlas, atlasUv).rg;
   float core = tex.r;
-  float glow = tex.g * 0.38;
+  float glow = tex.g * (vIsGlobeLogo > 0.5 ? 0.22 : 0.34);
   float mask = max(core, glow);
-  if (mask < 0.04) discard;
+  if (mask < 0.05) discard;
 
   vec3 mono = vec3(vBright);
-  vec3 tint = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), core * 0.28) : mono;
-  outColor = vec4(tint * (core + glow * 0.7), mask * vAlpha);
+  // Keep 85%+ of globe logos crisp monochrome silver/white with subtle brand accent highlights
+  vec3 tint = vBrand >= 0.0 ? mix(brandColor(vBrand), vec3(1.0), core * 0.32) : mono;
+  outColor = vec4(tint * (core + glow * 0.65), mask * vAlpha);
 }
 `;
 
@@ -179,13 +232,14 @@ ${SHARED_TRANSFORM}
 
 void main() {
   float m01;
-  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, 0.0, uTime, uScroll, uMouse, m01);
+  float wGlobe;
+  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, 0.0, uTime, uScroll, uMouse, m01, wGlobe);
 
-  float camZ = mix(3.2, 4.35, m01);
+  float camZ = mix(3.2, 4.25, m01);
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
   float aspect = uResolution.x / max(uResolution.y, 1.0);
   float invZ = 1.0 / max(-viewPos.z, 0.25);
-  vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.28 * invZ;
+  vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.32 * invZ;
 
   gl_Position = vec4(clip, clamp((-viewPos.z - 0.2) / 10.0, -1.0, 1.0), 1.0);
 
@@ -209,9 +263,86 @@ void main() {
 }
 `;
 
-function createGlyphAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
-  const size = 1024;
-  const cell = size / 4;
+function drawBrandMark(ctx: CanvasRenderingContext2D, kind: number, cx: number, cy: number, r: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 0) {
+    // Claude: radiating 10-ray starburst asterisk
+    ctx.lineWidth = r * 0.16;
+    for (let k = 0; k < 10; k++) {
+      const a = (k / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r * 0.18, Math.sin(a) * r * 0.18);
+      ctx.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
+      ctx.stroke();
+    }
+  } else if (kind === 1) {
+    // OpenAI / GPT: geometric 6-petal hexagonal knot
+    ctx.lineWidth = r * 0.14;
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.34, Math.sin(a) * r * 0.34, r * 0.36, a - 0.8, a + 1.5);
+      ctx.stroke();
+    }
+  } else if (kind === 2) {
+    // Gemini: iconic 4-point curved sparkle star
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.92);
+    ctx.quadraticCurveTo(0, 0, r * 0.92, 0);
+    ctx.quadraticCurveTo(0, 0, 0, r * 0.92);
+    ctx.quadraticCurveTo(0, 0, -r * 0.92, 0);
+    ctx.quadraticCurveTo(0, 0, 0, -r * 0.92);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 3) {
+    // Meta / Llama: sleek geometric infinity loop
+    ctx.lineWidth = r * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.72, 0);
+    ctx.bezierCurveTo(-r * 0.72, -r * 0.58, -r * 0.15, -r * 0.58, 0, 0);
+    ctx.bezierCurveTo(r * 0.15, r * 0.58, r * 0.72, r * 0.58, r * 0.72, 0);
+    ctx.bezierCurveTo(r * 0.72, -r * 0.58, r * 0.15, -r * 0.58, 0, 0);
+    ctx.bezierCurveTo(-r * 0.15, r * 0.58, -r * 0.72, r * 0.58, -r * 0.72, 0);
+    ctx.stroke();
+  } else if (kind === 4) {
+    // Mistral: bold pixel-block M emblem
+    const s = r * 0.28;
+    const blocks = [
+      [-2, -1.5], [2, -1.5],
+      [-2, -0.5], [-1, -0.5], [1, -0.5], [2, -0.5],
+      [-2, 0.5], [0, 0.5], [2, 0.5],
+      [-2, 1.5], [2, 1.5],
+    ];
+    for (const [bx, by] of blocks) {
+      ctx.fillRect(bx * s - s * 0.45, by * s - s * 0.45, s * 0.9, s * 0.9);
+    }
+  } else {
+    // DeepSeek / Qwen: crisp hexagonal prism diamond
+    ctx.lineWidth = r * 0.15;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2 - Math.PI / 6;
+      const x = Math.cos(a) * r * 0.82;
+      const y = Math.sin(a) * r * 0.82;
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function createGlyphAndLogoAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
+  const size = 1280;
+  const cell = size / 5; // 5x5 atlas: 0..15 code glyphs, 16..21 AI brand logos
   const off = document.createElement('canvas');
   off.width = size;
   off.height = size;
@@ -222,24 +353,46 @@ function createGlyphAtlas(gl: WebGL2RenderingContext): WebGLTexture | null {
   ctx.fillRect(0, 0, size, size);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '600 162px "JetBrains Mono", "Cascadia Code", "Consolas", monospace';
+  ctx.font = '600 156px "JetBrains Mono", "Cascadia Code", "Consolas", monospace';
 
-  // Green channel = soft OLED phosphor halo, Red channel = razor-sharp glyph core
+  // Cells 0..15: Monospace code glyphs
   for (let i = 0; i < 16; i++) {
-    const c = i % 4;
-    const r = Math.floor(i / 4);
+    const c = i % 5;
+    const r = Math.floor(i / 5);
     const x = c * cell + cell * 0.5;
     const y = r * cell + cell * 0.52;
 
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 255, 0, 0.9)';
-    ctx.shadowBlur = 22;
+    ctx.shadowColor = 'rgba(0, 255, 0, 0.85)';
+    ctx.shadowBlur = 20;
     ctx.fillStyle = 'rgb(0, 220, 0)';
     ctx.fillText(ATLAS_CHARS[i], x, y);
     ctx.restore();
 
     ctx.fillStyle = 'rgb(255, 255, 0)';
     ctx.fillText(ATLAS_CHARS[i], x, y);
+  }
+
+  // Cells 16..21: 6 Crisp AI Brand Marks (Claude, GPT, Gemini, Llama, Mistral, DeepSeek)
+  for (let k = 0; k < 6; k++) {
+    const idx = 16 + k;
+    const c = idx % 5;
+    const r = Math.floor(idx / 5);
+    const x = c * cell + cell * 0.5;
+    const y = r * cell + cell * 0.5;
+    const rad = cell * 0.36;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 255, 0, 0.75)';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgb(0, 210, 0)';
+    ctx.strokeStyle = 'rgb(0, 210, 0)';
+    drawBrandMark(ctx, k, x, y, rad);
+    ctx.restore();
+
+    ctx.fillStyle = 'rgb(255, 255, 0)';
+    ctx.strokeStyle = 'rgb(255, 255, 0)';
+    drawBrandMark(ctx, k, x, y, rad);
   }
 
   const tex = gl.createTexture();
@@ -262,6 +415,7 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
   const pos4 = new Float32Array(pointCount * 3);
   const seeds = new Float32Array(pointCount);
   const brands = new Float32Array(pointCount);
+  const logoKinds = new Float32Array(pointCount);
 
   let s = 20261205;
   const rand = () => {
@@ -269,15 +423,25 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     return s / 4294967296;
   };
 
-  const agentCount = 120;
-  const agents: { x: number; y: number; z: number; brand: number }[] = [];
-  for (let a = 0; a < agentCount; a++) {
-    agents.push({
-      x: (rand() - 0.5) * 6.4,
-      y: (rand() - 0.5) * 2.1 - 0.12,
-      z: (rand() - 0.5) * 9.0,
-      brand: a % 6,
-    });
+  // Pre-generate landmass coordinates for the 3D Earth Globe (Act 2)
+  const globeR = 1.62;
+  const landCoords: { x: number; y: number; z: number; logo: number }[] = [];
+  const targetLand = Math.floor(pointCount * 0.78);
+  let attempts = 0;
+  while (landCoords.length < targetLand && attempts < targetLand * 12) {
+    attempts++;
+    const lat = (Math.asin(2 * rand() - 1) * 180) / Math.PI;
+    const lon = rand() * 360 - 180;
+    if (isLand(lat, lon)) {
+      const phi = ((90 - lat) * Math.PI) / 180;
+      const theta = ((lon + 180) * Math.PI) / 180;
+      landCoords.push({
+        x: -globeR * Math.sin(phi) * Math.cos(theta),
+        y: globeR * Math.cos(phi),
+        z: globeR * Math.sin(phi) * Math.sin(theta),
+        logo: landCoords.length % 6,
+      });
+    }
   }
 
   for (let i = 0; i < pointCount; i++) {
@@ -285,7 +449,7 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     const u = rand();
     const v = rand();
     seeds[i] = u;
-    brands[i] = i % 25 === 0 ? i % 6 : -1.0;
+    brands[i] = i % 11 === 0 ? i % 6 : -1.0;
 
     // 00/01: Warp Code Tunnel
     const tAngle = u * Math.PI * 2;
@@ -294,21 +458,21 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     pos0[i3 + 1] = Math.sin(tAngle) * rib;
     pos0[i3 + 2] = (rand() - 0.5) * 9.0;
 
-    // 02: Vast 3D World of 120+ Agents
-    if (i < pointCount * 0.84) {
-      const ag = agents[i % agentCount];
+    // 02: 3D Earth Globe where EVERY continent is made of tiny Claude/GPT/Gemini/Llama/Mistral/DeepSeek logos!
+    if (i < landCoords.length) {
+      const pt = landCoords[i];
+      pos1[i3] = pt.x;
+      pos1[i3 + 1] = pt.y;
+      pos1[i3 + 2] = pt.z;
+      logoKinds[i] = pt.logo;
+    } else {
+      // Faint ocean graticule / subtle spherical shell dots
       const theta = u * Math.PI * 2;
       const phi = Math.acos(2 * v - 1);
-      const r = 0.07 + Math.cbrt(rand()) * 0.14;
-      pos1[i3] = ag.x + r * Math.sin(phi) * Math.cos(theta);
-      pos1[i3 + 1] = ag.y + r * Math.cos(phi);
-      pos1[i3 + 2] = ag.z + r * Math.sin(phi) * Math.sin(theta);
-      if (i % 16 === 0) brands[i] = ag.brand;
-    } else {
-      const lane = (Math.floor(u * 14) / 14 - 0.5) * 6.8;
-      pos1[i3] = i % 2 === 0 ? lane : (v - 0.5) * 6.8;
-      pos1[i3 + 1] = -1.25;
-      pos1[i3 + 2] = i % 2 === 0 ? (v - 0.5) * 9.0 : lane;
+      pos1[i3] = globeR * 0.99 * Math.sin(phi) * Math.cos(theta);
+      pos1[i3 + 1] = globeR * 0.99 * Math.cos(phi);
+      pos1[i3 + 2] = globeR * 0.99 * Math.sin(phi) * Math.sin(theta);
+      logoKinds[i] = -1.0;
     }
 
     // 03: 360-deg Multi-Tiered Council Arena
@@ -367,7 +531,7 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     pos4[i3 + 2] = (rand() - 0.5) * 2.8;
   }
 
-  // --- Synchronized 3D Architectural Filament Lines (GL_LINES) ---
+  // Whisper-thin 3D depth threads (GL_LINES)
   const vCount = lineSegs * 2;
   const l0 = new Float32Array(vCount * 3);
   const l1 = new Float32Array(vCount * 3);
@@ -400,29 +564,39 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     lSeed[i * 2] = sd;
     lSeed[i * 2 + 1] = sd;
 
-    // 00/01: Octagonal tunnel depth rings & longitudinal rails
-    const ring = i % 16;
-    const zRing = (ring / 16 - 0.5) * 9.0;
+    // 00/01: Subtle octagonal tunnel rings
+    const ring = i % 12;
+    const zRing = (ring / 12 - 0.5) * 9.0;
     const a0 = ((i % 8) / 8) * Math.PI * 2;
     const a1 = (((i + 1) % 8) / 8) * Math.PI * 2;
-    const rT = 1.44;
-    setSeg(l0, i, Math.cos(a0) * rT, Math.sin(a0) * rT, zRing, Math.cos(a1) * rT, Math.sin(a1) * rT, zRing);
+    setSeg(l0, i, Math.cos(a0) * 1.44, Math.sin(a0) * 1.44, zRing, Math.cos(a1) * 1.44, Math.sin(a1) * 1.44, zRing);
 
-    // 02: Neural links connecting nearby agents in the 120-agent world
-    const aIdx = i % agentCount;
-    const bIdx = (aIdx + 1 + (i % 5)) % agentCount;
-    const A = agents[aIdx];
-    const B = agents[bIdx];
-    setSeg(l1, i, A.x, A.y, A.z, B.x, B.y, B.z);
+    // 02: Subtle equatorial & meridian globe graticule rings
+    const segStep = (Math.PI * 2) / 30;
+    const k = i % 30;
+    const gRing = Math.floor(i / 30) % 8;
+    const latRad = ((gRing - 3.5) / 4.2) * (Math.PI * 0.45);
+    const rLat = globeR * Math.cos(latRad);
+    const yLat = globeR * Math.sin(latRad);
+    setSeg(
+      l1,
+      i,
+      Math.cos(k * segStep) * rLat,
+      yLat,
+      Math.sin(k * segStep) * rLat,
+      Math.cos((k + 1) * segStep) * rLat,
+      yLat,
+      Math.sin((k + 1) * segStep) * rLat,
+    );
 
-    // 03: Radial deliberation beams from 4-tier amphitheater straight to central core
+    // 03: Faint radial council spokes
     const tier = i % 4;
     const rad = 1.15 + tier * 0.52;
     const ty = -0.65 + tier * 0.42;
-    const ang = (i / lineSegs) * Math.PI * 2 * 6.0;
+    const ang = (i / lineSegs) * Math.PI * 2 * 4.0;
     setSeg(l2, i, Math.cos(ang) * rad, ty, Math.sin(ang) * rad, 0, 0, 0);
 
-    // 04: Architectural wireframe edges of the 12-stratum Knowledge Monolith
+    // 04: Monolith stratum edges
     const lvl = i % 12;
     const ny = lvl / 11;
     const w = 1.52 * (1.0 - ny * 0.62);
@@ -441,11 +615,11 @@ function buildJourneyData(pointCount: number, lineSegs: number) {
     // 05: Minimal far-field starlight threads
     const fa = rand() * Math.PI * 2;
     const fr = 2.2 + rand() * 1.8;
-    setSeg(l4, i, Math.cos(fa) * fr, Math.sin(fa) * fr, -0.5, Math.cos(fa) * (fr + 0.35), Math.sin(fa) * (fr + 0.35), -0.5);
+    setSeg(l4, i, Math.cos(fa) * fr, Math.sin(fa) * fr, -0.5, Math.cos(fa) * (fr + 0.3), Math.sin(fa) * (fr + 0.3), -0.5);
   }
 
   return {
-    points: { pos0, pos1, pos2, pos3, pos4, seeds, brands },
+    points: { pos0, pos1, pos2, pos3, pos4, seeds, brands, logoKinds },
     lines: { l0, l1, l2, l3, l4, lSeed, vertexCount: vCount },
   };
 }
@@ -496,7 +670,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const lineProg = compileProgram(gl, LINE_VS, LINE_FS);
     if (!pointProg || !lineProg) return;
 
-    const atlasTex = createGlyphAtlas(gl);
+    const atlasTex = createGlyphAndLogoAtlas(gl);
     if (!atlasTex) return;
 
     const { points, lines } = buildJourneyData(GLYPH_COUNT, LINE_SEGMENTS);
@@ -523,6 +697,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     bindAttr(pointProg, 'aPos4', points.pos4, 3);
     bindAttr(pointProg, 'aSeed', points.seeds, 1);
     bindAttr(pointProg, 'aBrand', points.brands, 1);
+    bindAttr(pointProg, 'aLogoKind', points.logoKinds, 1);
 
     const lineVao = gl.createVertexArray();
     gl.bindVertexArray(lineVao);
@@ -588,7 +763,6 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
 
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      // Pass 1: 1px 3D Architectural Filaments
       gl.useProgram(lineProg);
       gl.bindVertexArray(lineVao);
       gl.uniform1f(lUniforms.time, elapsed);
@@ -597,7 +771,6 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform2f(lUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.LINES, 0, lines.vertexCount);
 
-      // Pass 2: 6,400 Crisp OLED Monospace Code Glyphs
       gl.useProgram(pointProg);
       gl.bindVertexArray(pointVao);
       gl.activeTexture(gl.TEXTURE0);
