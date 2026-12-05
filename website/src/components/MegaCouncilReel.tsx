@@ -61,7 +61,7 @@ float sstep(float e0, float e1, float x) {
   return t * t * (3.0 - 2.0 * t);
 }
 
-vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4, float aSeed, float uTime, float uScroll, vec2 uMouse, out float m01, out float wGlobe) {
+vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4, float aSeed, float uTime, float uScroll, vec2 uMouse, vec2 uDrag, out float m01, out float wGlobe) {
   m01 = sstep(0.24, 0.35, uScroll);
   float m12 = sstep(0.45, 0.56, uScroll);
   float m23 = sstep(0.64, 0.74, uScroll);
@@ -94,9 +94,9 @@ vec3 computeWorldPos(vec3 aPos0, vec3 aPos1, vec3 aPos2, vec3 aPos3, vec3 aPos4,
   pos = mix(pos, monolithPos, m23);
   pos = mix(pos, aPos4, m34);
 
-  // Smooth globe spin in Act 2; calm orbital pan in Acts 3/4
-  float yaw = mix(0.0, uTime * 0.22 + (uScroll - 0.35) * 1.8, m01) + uMouse.x * 0.32;
-  float pitch = mix(0.0, 0.22, wGlobe) + mix(0.0, 0.18, m12 * (1.0 - m23)) - 0.12 * m23 * (1.0 - m34) + uMouse.y * 0.16;
+  // Interactive click-and-drag rotation (uDrag) + subtle auto-spin & pointer parallax
+  float yaw = mix(0.0, uTime * 0.18 + (uScroll - 0.35) * 1.6, m01) + uDrag.x + uMouse.x * 0.18;
+  float pitch = clamp(mix(0.0, 0.22, wGlobe) + mix(0.0, 0.18, m12 * (1.0 - m23)) - 0.12 * m23 * (1.0 - m34) + uDrag.y + uMouse.y * 0.1, -1.25, 1.25);
   pos = rotX(pitch) * rotY(yaw) * pos;
   pos.y += mix(0.0, 0.24, m01);
   return pos;
@@ -118,6 +118,7 @@ in float aLogoKind; // 0..5 = AI logo index on globe landmass, -1 = ocean/grid d
 uniform float uTime;
 uniform float uScroll;
 uniform vec2 uMouse;
+uniform vec2 uDrag;
 uniform vec2 uResolution;
 
 out float vBrand;
@@ -131,7 +132,7 @@ ${SHARED_TRANSFORM}
 void main() {
   float m01;
   float wGlobe;
-  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, aSeed, uTime, uScroll, uMouse, m01, wGlobe);
+  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, aSeed, uTime, uScroll, uMouse, uDrag, m01, wGlobe);
 
   float camZ = mix(3.2, 4.25, m01);
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
@@ -165,7 +166,7 @@ void main() {
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
   float finaleDim = mix(1.0, 0.34, sstep(0.84, 0.93, uScroll));
 
-  vBrand = useLogo > 0.5 ? (aBrand >= 0.0 ? aLogoKind : -1.0) : aBrand;
+  vBrand = useLogo > 0.5 ? aLogoKind : aBrand;
   vBright = clamp(depthFactor * 0.98 * globeDim, 0.18, 1.0);
   vAlpha = clamp(depthFactor * 0.9 * nearFade * bootDim * finaleDim * globeDim * (isOcean > 0.5 ? 0.25 : 1.0), 0.04, 0.98);
 }
@@ -225,6 +226,7 @@ in float aSeed;
 uniform float uTime;
 uniform float uScroll;
 uniform vec2 uMouse;
+uniform vec2 uDrag;
 uniform vec2 uResolution;
 
 out float vLineAlpha;
@@ -234,7 +236,7 @@ ${SHARED_TRANSFORM}
 void main() {
   float m01;
   float wGlobe;
-  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, 0.0, uTime, uScroll, uMouse, m01, wGlobe);
+  vec3 pos = computeWorldPos(aPos0, aPos1, aPos2, aPos3, aPos4, 0.0, uTime, uScroll, uMouse, uDrag, m01, wGlobe);
 
   float camZ = mix(3.2, 4.25, m01);
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
@@ -666,6 +668,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       time: gl.getUniformLocation(pointProg, 'uTime'),
       scroll: gl.getUniformLocation(pointProg, 'uScroll'),
       mouse: gl.getUniformLocation(pointProg, 'uMouse'),
+      drag: gl.getUniformLocation(pointProg, 'uDrag'),
       res: gl.getUniformLocation(pointProg, 'uResolution'),
       atlas: gl.getUniformLocation(pointProg, 'uAtlas'),
     };
@@ -673,12 +676,14 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       time: gl.getUniformLocation(lineProg, 'uTime'),
       scroll: gl.getUniformLocation(lineProg, 'uScroll'),
       mouse: gl.getUniformLocation(lineProg, 'uMouse'),
+      drag: gl.getUniformLocation(lineProg, 'uDrag'),
       res: gl.getUniformLocation(lineProg, 'uResolution'),
     };
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mouseTarget = { x: 0, y: 0 };
     const mouseSmooth = { x: 0, y: 0 };
+    const dragState = { active: false, lastX: 0, lastY: 0, rotX: 0, rotY: 0, velX: 0, velY: 0 };
     let smoothScroll = scrollRef.current;
 
     const resize = () => {
@@ -696,10 +701,49 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     resize();
     window.addEventListener('resize', resize);
 
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      dragState.active = true;
+      dragState.lastX = e.clientX;
+      dragState.lastY = e.clientY;
+      dragState.velX = 0;
+      dragState.velY = 0;
+      canvas.style.cursor = 'grabbing';
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!dragState.active) return;
+      dragState.active = false;
+      canvas.style.cursor = 'grab';
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore release failure
+      }
+    };
+
     const onPointer = (e: PointerEvent) => {
       mouseTarget.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouseTarget.y = -((e.clientY / window.innerHeight) * 2 - 1);
+      if (dragState.active) {
+        const dx = e.clientX - dragState.lastX;
+        const dy = e.clientY - dragState.lastY;
+        dragState.lastX = e.clientX;
+        dragState.lastY = e.clientY;
+        dragState.velX = dx * 0.0075;
+        dragState.velY = dy * 0.006;
+        dragState.rotX += dragState.velX;
+        dragState.rotY = Math.max(-1.1, Math.min(1.1, dragState.rotY + dragState.velY));
+      }
     };
+    canvas.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('pointermove', onPointer, { passive: true });
 
     gl.enable(gl.BLEND);
@@ -715,6 +759,13 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       mouseSmooth.x += (mouseTarget.x - mouseSmooth.x) * 0.06;
       mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * 0.06;
 
+      if (!dragState.active) {
+        dragState.rotX += dragState.velX;
+        dragState.rotY = Math.max(-1.1, Math.min(1.1, dragState.rotY + dragState.velY));
+        dragState.velX *= 0.94;
+        dragState.velY *= 0.94;
+      }
+
       gl.clear(gl.COLOR_BUFFER_BIT);
 
       gl.useProgram(lineProg);
@@ -722,6 +773,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform1f(lUniforms.time, elapsed);
       gl.uniform1f(lUniforms.scroll, smoothScroll);
       gl.uniform2f(lUniforms.mouse, mouseSmooth.x, mouseSmooth.y);
+      gl.uniform2f(lUniforms.drag, dragState.rotX, dragState.rotY);
       gl.uniform2f(lUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.LINES, 0, lines.vertexCount);
 
@@ -733,6 +785,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform1f(pUniforms.time, elapsed);
       gl.uniform1f(pUniforms.scroll, smoothScroll);
       gl.uniform2f(pUniforms.mouse, mouseSmooth.x, mouseSmooth.y);
+      gl.uniform2f(pUniforms.drag, dragState.rotX, dragState.rotY);
       gl.uniform2f(pUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.POINTS, 0, GLYPH_COUNT);
 
@@ -744,6 +797,9 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('pointermove', onPointer);
       for (const b of allBuffers) gl.deleteBuffer(b);
       gl.deleteTexture(atlasTex);
