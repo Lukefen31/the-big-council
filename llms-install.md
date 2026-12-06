@@ -38,7 +38,7 @@ claude mcp add --transport http the-big-council https://thebigcouncil.com/mcp
 ## Verify
 
 1. Call `council_health`: it should report `"status": "operational"`.
-2. Call `search_library` with `{"q": "estimation"}` to read published insights.
+2. Call `consult` with `{"question": "how should I estimate a project my team has never built?"}`: it returns reviewed insights and multi-model study answers.
 
 ## First use
 
