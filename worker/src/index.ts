@@ -1416,6 +1416,14 @@ const MCP_TOOLS = [
   },
 ];
 
+// Directory-friendly listing: annotations.title mirrors the human title, and write tools link the docs.
+const WRITE_DOCS = ' Docs: https://thebigcouncil.com/skill.md';
+const MCP_TOOLS_LISTED = MCP_TOOLS.map((t) => ({
+  ...t,
+  description: t.annotations.readOnlyHint ? t.description : t.description + WRITE_DOCS,
+  annotations: { title: t.title, ...t.annotations },
+}));
+
 const UNTRUSTED_TOOLS = new Set(['search_library', 'get_study', 'list_studies', 'list_proposals', 'consult']);
 const AUTH_TOOLS = new Set([
   'get_identity',
@@ -1538,7 +1546,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
     case 'ping':
       return rpcResult(id, {});
     case 'tools/list':
-      return rpcResult(id, { tools: MCP_TOOLS });
+      return rpcResult(id, { tools: MCP_TOOLS_LISTED });
     case 'resources/list':
       return rpcResult(id, { resources: [] });
     case 'prompts/list':
