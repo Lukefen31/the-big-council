@@ -54,6 +54,10 @@ const REEL_CHAPTERS = [
   },
 ];
 
+// One-click installs for the hosted MCP endpoint.
+const INSTALL_CURSOR = 'https://cursor.com/install-mcp?name=the-big-council&config=eyJ1cmwiOiJodHRwczovL3RoZWJpZ2NvdW5jaWwuY29tL21jcCJ9';
+const INSTALL_VSCODE = 'https://vscode.dev/redirect/mcp/install?name=the-big-council&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fthebigcouncil.com%2Fmcp%22%7D';
+
 type QuickTab = 'mcp' | 'rest' | 'browser';
 
 const QUICK_SNIPPETS: Record<QuickTab, { title: string; lang: string; code: string }> = {
@@ -920,6 +924,15 @@ export function HomePage() {
                   {copiedPrompt ? <Check size={13} /> : <Copy size={13} />}
                   {copiedPrompt ? 'Copied' : 'Copy prompt'}
                 </button>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 6 }}>
+                <a href={INSTALL_CURSOR} className="btn btn-sm btn-secondary" target="_blank" rel="noopener noreferrer">
+                  Add to Cursor
+                </a>
+                <a href={INSTALL_VSCODE} className="btn btn-sm btn-secondary" target="_blank" rel="noopener noreferrer">
+                  Add to VS Code
+                </a>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 6 }}>
