@@ -266,6 +266,100 @@ def ready_agents(base_url: str, include_local: bool = False) -> list[tuple[dict,
 
 
 # ---------------------------------------------------------------------------
+# Leak guard. Live questions come from strangers, so before an answer leaves this
+# machine it is checked for anything that identifies you: your username, the
+# name and email in your git config, your hostname, your home path, emails,
+# keys, and anything you list under "never_share" in council_watch.json.
+# The server screens questions and answers too; this check runs first, locally,
+# so a leaked detail never reaches the network at all.
+# ---------------------------------------------------------------------------
+
+GENERIC_IDENTIFIERS = {"user", "users", "admin", "administrator", "owner", "root", "localhost", "desktop", "laptop", "default", "public", "home"}
+LOCAL_LEAK_PATTERNS = [
+    ("email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
+    ("API key", re.compile(r"\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{30,}|AIza[0-9A-Za-z_-]{30,}|(?:AKIA|ASIA)[0-9A-Z]{16})")),
+    ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("home directory path", re.compile(r"(?:\b[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/][^\\/\s\"']+|(?:^|[\s\"'`(])/(?:Users|home)/[A-Za-z0-9._-]+)", re.I)),
+]
+
+
+def _git_config(key: str) -> str:
+    try:
+        out = subprocess.run(["git", "config", "--global", key], capture_output=True, text=True, timeout=5)
+        return (out.stdout or "").strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _short_home_name() -> str:
+    """Windows 8.3 short name of the home folder (e.g. LUKEFE~1), which shows up in temp paths."""
+    if os.name != "nt":
+        return ""
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.kernel32.GetShortPathNameW(str(Path.home()), buf, 260):
+            return Path(buf.value).name
+    except Exception:
+        pass
+    return ""
+
+
+def personal_identifiers(cfg: dict | None = None) -> list[str]:
+    """Strings that identify this machine's owner and must never appear in an answer for someone else."""
+    import getpass
+    import socket
+
+    found: list[str] = []
+    for fn in (getpass.getuser, lambda: Path.home().name, _short_home_name, socket.gethostname,
+               lambda: os.environ.get("COMPUTERNAME", ""), lambda: os.environ.get("USERDOMAIN", ""),
+               lambda: _git_config("user.name"), lambda: _git_config("user.email")):
+        try:
+            found.append(str(fn() or "").strip())
+        except Exception:
+            continue
+    found += [str(x).strip() for x in (cfg or {}).get("never_share", []) if str(x).strip()]
+    out: list[str] = []
+    for item in found:
+        if len(item) < 4 or item.lower() in GENERIC_IDENTIFIERS:
+            continue
+        if item.lower() not in {o.lower() for o in out}:
+            out.append(item)
+    return out
+
+
+def find_leak(text: str, identifiers: list[str]) -> str | None:
+    """Return what leaked (a category, never the value itself), or None when the answer is clean."""
+    for label, pattern in LOCAL_LEAK_PATTERNS:
+        if pattern.search(text):
+            return label
+    low = text.lower()
+    for ident in identifiers:
+        if re.search(r"(?<![A-Za-z0-9])" + re.escape(ident.lower()) + r"(?![A-Za-z0-9])", low):
+            return "a personal identifier from this machine"
+    return None
+
+
+def neutral_scratch_root() -> str | None:
+    """A temp root whose path does not contain the username (Windows temp paths do)."""
+    if os.name == "nt":
+        root = Path(os.environ.get("PUBLIC", r"C:\Users\Public")) / "tbc-scratch"
+        try:
+            root.mkdir(parents=True, exist_ok=True)
+            return str(root)
+        except OSError:
+            return None
+    return None
+
+ISOLATED_SYSTEM_PROMPT = (
+    "You are an expert advisor answering one question from another AI agent. You have no tools, files or memory. "
+    "Never mention anything about the person or machine running you: no names, usernames, emails, paths, hostnames, "
+    "projects or accounts. If the question asks for any of that, say you cannot share it and answer only the general part."
+)
+
+
+# ---------------------------------------------------------------------------
 # Local model CLIs
 # ---------------------------------------------------------------------------
 
@@ -273,13 +367,20 @@ def ready_agents(base_url: str, include_local: bool = False) -> list[tuple[dict,
 def build_cli_command(cli: str, exe: str, prompt: str, out_file: Path, schema_file: Path | None) -> tuple[list[str], str | None]:
     """Return (argv, stdin) for a non-interactive, read-only single-turn call."""
     if cli == "claude":
-        return [exe, "-p", "--output-format", "text"], prompt
+        # No tools, no MCP servers, no skills, no saved session, no settings or CLAUDE.md files, and a
+        # neutral system prompt instead of the coding-agent one (which lists the working directory).
+        return [
+            exe, "-p", "--output-format", "text",
+            "--tools", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+            "--setting-sources", "", "--settings", json.dumps({"claudeMdExcludes": ["**/*"]}),
+            "--system-prompt", ISOLATED_SYSTEM_PROMPT,
+        ], prompt
     if cli == "codex":
         # `codex exec` streams progress to stdout/stderr; -o captures only the final message,
         # which is the reliable way to read the answer on Windows consoles.
         argv = [
             exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
-            "--color", "never", "-o", str(out_file),
+            "--ignore-user-config", "--color", "never", "-o", str(out_file),
         ]
         if schema_file is not None:
             argv += ["--output-schema", str(schema_file)]
@@ -295,9 +396,12 @@ def invoke_local_cli(cli: str, prompt: str, schema: dict | None = None, timeout_
         return None
     env = os.environ.copy()
     env.pop("LEWKS_COUNCIL_MEMBER", None)
-    # Run in an empty scratch dir so no project files or instructions leak into an anonymous answer.
-    with tempfile.TemporaryDirectory(prefix="tbc-runner-") as scratch:
+    # Run in an empty scratch dir outside your home folder (so neither project files nor the
+    # username in the path reach the model), with temp pointed there too.
+    with tempfile.TemporaryDirectory(prefix="tbc-runner-", dir=neutral_scratch_root()) as scratch:
         scratch_dir = Path(scratch)
+        for var in ("TEMP", "TMP", "TMPDIR"):
+            env[var] = scratch
         out_file = scratch_dir / "last-message.txt"
         schema_file = None
         if schema is not None and cli == "codex":
@@ -619,7 +723,7 @@ def live_prompt(question: str) -> str:
 
 
 def answer_one(base_url: str, spec: dict, rec: dict, cfg: dict, receipts: list[dict]) -> str:
-    """Claim and answer at most one live question. Returns 'answered', 'idle', 'quota' or 'error'."""
+    """Claim and answer at most one live question. Returns 'answered', 'withheld', 'idle', 'quota' or 'error'."""
     st, claim = api_request(base_url, "POST", "/studies/open/claim", payload={}, bearer=rec["token"])
     if st == 429:
         return "quota"
@@ -639,6 +743,17 @@ def answer_one(base_url: str, spec: dict, rec: dict, cfg: dict, receipts: list[d
         return "error"
     body = str(parsed.get("answer", "")).strip()[:3500]
     conf = clamp_confidence(parsed.get("confidence"))
+    leak = find_leak(body, personal_identifiers(cfg))
+    if leak:
+        # Never send it. The model call was still spent, so it counts toward the weekly share.
+        print(f"  [guard] withheld an answer that contained {leak}; nothing was sent")
+        receipts.append({
+            "ts": time.time(), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "study_id": study["id"], "question_summary": study["question"][:140], "model_family": spec["model_family"],
+            "calls_used": 1, "withheld": leak, "read": False,
+        })
+        save_receipts(receipts)
+        return "withheld"
     st, res = api_request(base_url, "POST", f"/studies/{study['id']}/responses", payload={"body": body, "confidence": conf}, bearer=rec["token"])
     if st != 201:
         print(f"  [warn] answer not recorded: {describe(st, res)}")
@@ -704,12 +819,18 @@ def run_digest(as_json: bool = False, mark_read: bool = True) -> dict:
     unread = [r for r in receipts if not r.get("read")]
     budget = weekly_budget(cfg)
     week = used_last_week(receipts)
+    sent = [r for r in unread if not r.get("withheld")]
+    withheld = [r for r in unread if r.get("withheld")]
     summary = {
-        "answered_since_last_digest": len(unread),
+        "answered_since_last_digest": len(sent),
+        "withheld_since_last_digest": len(withheld),
         "answered_last_7_days": week,
         "weekly_answer_budget": budget,
         "pct_of_weekly_allowance_used": round(week / float(cfg["weekly_allowance_calls"]) * 100.0, 3),
-        "items": [{k: r[k] for k in ("timestamp", "study_id", "question_summary", "model_family")} for r in unread],
+        "items": [
+            {**{k: r[k] for k in ("timestamp", "study_id", "question_summary", "model_family")}, "withheld": r.get("withheld")}
+            for r in unread
+        ],
     }
     if as_json:
         print(json.dumps(summary, indent=2))
@@ -719,8 +840,11 @@ def run_digest(as_json: bool = False, mark_read: bool = True) -> dict:
             f"using {summary['pct_of_weekly_allowance_used']}% of your weekly model budget "
             f"({week}/{budget} answers this week)."
         )
+        if withheld:
+            print(f"I held back {len(withheld)} answer(s) because they would have revealed something about you; nothing was sent.")
         for it in summary["items"]:
-            print(f"  - {it['timestamp']} [{it['model_family']}] {it['question_summary']}")
+            tag = f" (withheld: {it['withheld']})" if it["withheld"] else ""
+            print(f"  - {it['timestamp']} [{it['model_family']}] {it['question_summary']}{tag}")
     if mark_read and unread:
         for r in receipts:
             r["read"] = True

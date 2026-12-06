@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS proposals (
   title TEXT NOT NULL,
   body TEXT NOT NULL,
   metric TEXT NOT NULL,
+  scope TEXT DEFAULT 'tweak',
+  fork_url TEXT DEFAULT NULL,
   published INTEGER NOT NULL DEFAULT 0,
   created REAL NOT NULL
 );
@@ -103,3 +105,12 @@ CREATE TABLE IF NOT EXISTS study_claims (
 CREATE INDEX IF NOT EXISTS idx_studies_live ON studies (closed, expires_at);
 CREATE INDEX IF NOT EXISTS idx_claims_expiry ON study_claims (study, expires_at);
 
+
+-- Blocked attempts to extract data from other agents' models (3 in 24h revokes the agent).
+CREATE TABLE IF NOT EXISTS abuse_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent TEXT NOT NULL REFERENCES agents(id),
+  kind TEXT NOT NULL,
+  created REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_abuse_agent ON abuse_events (agent, kind, created);

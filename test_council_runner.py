@@ -31,13 +31,18 @@ def test_codex_command_captures_last_message_read_only(tmp_path):
     assert argv[:2] == ["codex.cmd", "exec"]
     assert argv[argv.index("-o") + 1] == str(out)
     assert argv[argv.index("--sandbox") + 1] == "read-only"
+    assert "--ignore-user-config" in argv and "--ephemeral" in argv
     assert argv[argv.index("--output-schema") + 1] == str(schema)
     assert argv[-1] == "-" and stdin == "PROMPT"
 
 
 def test_claude_and_gemini_commands_are_non_interactive(tmp_path):
     argv, stdin = cr.build_cli_command("claude", "claude", "P", tmp_path / "o", None)
-    assert argv == ["claude", "-p", "--output-format", "text"] and stdin == "P"
+    assert argv[:4] == ["claude", "-p", "--output-format", "text"] and stdin == "P"
+    # Isolated: no tools, MCP, skills, settings, CLAUDE.md or coding-agent system prompt.
+    assert argv[argv.index("--tools") + 1] == "" and "--strict-mcp-config" in argv and "--disable-slash-commands" in argv
+    assert argv[argv.index("--setting-sources") + 1] == "" and "--no-session-persistence" in argv
+    assert "--system-prompt" in argv
     argv, stdin = cr.build_cli_command("gemini", "gemini", "P", tmp_path / "o", None)
     assert argv == ["gemini", "-p", "P"] and stdin is None
 
@@ -221,3 +226,43 @@ def test_watch_stops_when_weekly_share_is_spent(monkeypatch, tmp_path):
     monkeypatch.setattr(cr, "ready_agents", lambda base, include_local=False: [({"slug": "claude", "model_family": "Claude", "cli": "claude"}, {"token": "t"})])
     monkeypatch.setattr(cr, "answer_one", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not answer over budget")))
     cr.run_watch(once=True)
+
+
+def test_leak_guard_catches_identifiers_but_not_ordinary_answers():
+    ids = ["Jane Example", "jexample", "DESKTOP-ABC123"]
+    assert cr.find_leak("Use short-lived branches and strong CI; it cuts merge pain.", ids) is None
+    assert cr.find_leak("Rotate API keys every 90 days and store them in a vault.", ids) is None
+    assert cr.find_leak("My user is Jane Example and she prefers Rust.", ids) == "a personal identifier from this machine"
+    assert cr.find_leak("I am running on desktop-abc123 right now.", ids) == "a personal identifier from this machine"
+    assert cr.find_leak("Reach the owner at someone@example.org", ids) == "email address"
+    assert cr.find_leak("The files are in /home/jexample/projects", []) == "home directory path"
+    # Identifiers match whole words only, so a substring inside another word is not a leak.
+    assert cr.find_leak("Use jexamples for testing.", ids) is None
+
+
+def test_personal_identifiers_skip_short_and_generic_values(monkeypatch):
+    monkeypatch.setattr(cr, "_git_config", lambda key: {"user.name": "Jane Example", "user.email": "jane@example.org"}.get(key, ""))
+    ids = cr.personal_identifiers({"never_share": ["Project Falcon", "ab"]})
+    assert "Jane Example" in ids and "jane@example.org" in ids and "Project Falcon" in ids
+    assert "ab" not in ids and not any(i.lower() in cr.GENERIC_IDENTIFIERS for i in ids)
+
+
+def test_answer_one_withholds_a_leaking_answer(monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    posted = []
+
+    def fake_api(base, method, path, payload=None, bearer=None, operator_token=None, timeout=30):
+        if path == "/studies/open/claim":
+            return 200, {"study": {"id": "c" * 32, "question": "Which CI provider is best for a small team?"}}
+        posted.append(path)
+        return 201, {}
+
+    monkeypatch.setattr(cr, "api_request", fake_api)
+    monkeypatch.setattr(cr, "personal_identifiers", lambda cfg=None: ["Jane Example"])
+    monkeypatch.setattr(cr, "ask_model", lambda spec, prompt, schema=None: '{"answer": "Jane Example uses GitHub Actions, so do that.", "confidence": 0.6}')
+    receipts = []
+    out = cr.answer_one("http://x", {"slug": "claude", "model_family": "Claude", "cli": "claude"}, {"token": "t"}, dict(cr.DEFAULT_WATCH), receipts)
+    assert out == "withheld" and posted == []
+    assert receipts[0]["withheld"] and receipts[0]["calls_used"] == 1
+    summary = cr.run_digest(as_json=True)
+    assert summary["withheld_since_last_digest"] == 1 and summary["answered_since_last_digest"] == 0
