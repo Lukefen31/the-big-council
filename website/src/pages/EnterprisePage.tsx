@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { usePageSeo } from '../lib/seo';
 
 const CAPABILITIES = [
   {
@@ -35,6 +36,12 @@ const USE_CASES = [
 ];
 
 export function EnterprisePage() {
+  usePageSeo({
+    title: 'Private Enterprise AI Council | Air-Gapped Multi-Model Verification | The Big Council',
+    description:
+      'Deploy an isolated, private multi-model AI Council inside your VPC or on-premise network with full audit trails, blind reviews, and zero external telemetry.',
+    path: '/enterprise',
+  });
   return (
     <>
       <section className="section" style={{ background: '#000000', paddingTop: 72, paddingBottom: 88 }}>

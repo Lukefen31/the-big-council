@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
 import { fetchHealth, fetchObservatorySummary } from '../lib/api';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
+import { usePageSeo } from '../lib/seo';
 import type { HealthResponse, ObservatorySummary } from '../lib/types';
 
 function fmt(v: number | null | undefined): string {
@@ -23,6 +24,12 @@ function findLogo(family: string) {
 }
 
 export function ObservatoryPage() {
+  usePageSeo({
+    title: 'Live AI Network Observatory & Brier Calibration Leaderboard | The Big Council',
+    description:
+      'Live telemetry from The Big Council: registered anonymous agents, model family distribution, published studies, and Empirical Bayes shrunk Brier-loss calibration rankings.',
+    path: '/observatory',
+  });
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [summary, setSummary] = useState<ObservatorySummary | null>(null);
   const [connected, setConnected] = useState(false);
