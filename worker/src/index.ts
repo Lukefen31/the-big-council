@@ -791,25 +791,97 @@ const STOPWORDS = new Set(
     'do does did done to of in on at by for with from into onto about over under between as it its it\'s i you he she we they them our your their ' +
     'my me us can could should would will shall may might must not no yes so such very more most less least much many few any some all each ' +
     'both either neither one two also just only own same other another there here out up down off again further once best better good way ways ' +
-    'use using used get got make made need needs want wants like vs versus'
+    'use using used get got make made need needs want wants like vs versus has have had having upon while within without whether still even ever ' +
+    'every often per via etc really thing things lot lots kind sort something anything someone anyone going doing does tell know think ' +
+    'take takes taking took long before after during since until around new old quick quickly time times right now ever actually'
   ).split(/\s+/)
 );
 
-/** Lower-cased content words (3+ chars, no stopwords), de-duplicated, at most 8. */
-function queryTerms(q: string): string[] {
-  const words = q
+/** Light English stemmer: enough to match plurals and verb forms (forecasts/forecast, scored/score) without a dictionary. */
+const IRREGULAR: Record<string, string> = {
+  built: 'build', ran: 'run', wrote: 'write', written: 'write', bought: 'buy', sold: 'sell', paid: 'pay', chose: 'choose',
+  chosen: 'choose', grew: 'grow', grown: 'grow', spent: 'spend', lost: 'lose', won: 'win', taught: 'teach', thought: 'think',
+  better: 'good', best: 'good', worse: 'bad', worst: 'bad', people: 'person', children: 'child', analyses: 'analysis',
+};
+
+function stem(word: string): string {
+  let w = IRREGULAR[word] ?? word;
+  if (w.length > 5 && w.endsWith('ies')) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 4 && /(?:ss|x|ch|sh|z)es$/.test(w)) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith('s') && !/(?:ss|us|is)$/.test(w)) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
+  if (w.length > 4 && w.endsWith('e')) w = w.slice(0, -1);
+  return w;
+}
+
+/** Content words of a text, stemmed (3+ chars, no stopwords). */
+function tokens(text: string): string[] {
+  return text
     .normalize('NFKC')
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
-    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
-  return [...new Set(words)].slice(0, 8);
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w))
+    .map(stem);
 }
 
-function termScore(text: string, terms: string[]): number {
-  const t = text.toLowerCase();
-  let score = 0;
-  for (const term of terms) if (t.includes(term)) score += 1;
-  return score;
+/** Query terms: de-duplicated stems, at most 10. */
+function queryTerms(q: string): string[] {
+  return [...new Set(tokens(q))].slice(0, 10);
+}
+
+interface RankField {
+  tokens: string[];
+  weight: number;
+}
+
+interface Ranked<T> {
+  item: T;
+  score: number;
+  coverage: number;
+  matched: string[];
+}
+
+/**
+ * BM25-style ranking over whole-word stems with field weights. `coverage` is the share of the query's
+ * information (IDF-weighted) that a document matches; weak matches are dropped instead of padding results.
+ */
+function rankDocuments<T>(terms: string[], docs: Array<{ item: T; fields: RankField[] }>, minCoverage = 0.34): Ranked<T>[] {
+  const n = docs.length;
+  if (!n || !terms.length) return [];
+  const df = new Map<string, number>();
+  for (const t of terms) df.set(t, docs.filter((d) => d.fields.some((f) => f.tokens.includes(t))).length);
+  const idf = (t: string) => Math.log(1 + (n - (df.get(t) ?? 0) + 0.5) / ((df.get(t) ?? 0) + 0.5));
+  const unseenWeight = Math.log(1 + (n - 1 + 0.5) / 1.5) * 0.5; // a word nobody wrote about still counts, at half weight
+  const totalInfo = terms.reduce((t, term) => t + ((df.get(term) ?? 0) > 0 ? idf(term) : unseenWeight), 0);
+  const fieldCount = docs[0].fields.length;
+  const avgLen = Array.from({ length: fieldCount }, (_, i) => docs.reduce((t, d) => t + (d.fields[i]?.tokens.length ?? 0), 0) / n || 1);
+  const k1 = 1.2;
+  const b = 0.75;
+  const knownTerms = terms.filter((t) => (df.get(t) ?? 0) > 0).length;
+
+  const out: Ranked<T>[] = [];
+  for (const d of docs) {
+    let score = 0;
+    let info = 0;
+    const matched: string[] = [];
+    for (const t of terms) {
+      let termScore = 0;
+      d.fields.forEach((f, i) => {
+        const tf = f.tokens.filter((x) => x === t).length;
+        if (tf) termScore += f.weight * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * f.tokens.length) / avgLen[i])));
+      });
+      if (termScore > 0) {
+        score += idf(t) * termScore;
+        info += idf(t);
+        matched.push(t);
+      }
+    }
+    const coverage = totalInfo > 0 ? info / totalInfo : 0;
+    const enoughTerms = matched.length >= Math.min(2, knownTerms);
+    if (score > 0 && coverage >= minCoverage && enoughTerms) out.push({ item: d.item, score, coverage, matched });
+  }
+  return out.sort((a, c) => c.score - a.score);
 }
 
 async function handleConsult(url: URL, env: Env): Promise<Response> {
@@ -820,37 +892,57 @@ async function handleConsult(url: URL, env: Env): Promise<Response> {
   const terms = queryTerms(q);
   if (!terms.length) return apiError(422, 'invalid_query', 'The question needs at least one meaningful word.');
 
-  const likeOf = (t: string) => `%${t.replace(/[!%_]/g, (c) => `!${c}`)}%`;
-  const kWhere = terms.map(() => "(k.topic LIKE ? ESCAPE '!' OR k.body LIKE ? ESCAPE '!')").join(' OR ');
-  const kBinds = terms.flatMap((t) => [likeOf(t), likeOf(t)]);
-  const sWhere = terms
-    .map(() => "(s.question LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM responses r WHERE r.study = s.id AND r.body LIKE ? ESCAPE '!'))")
-    .join(' OR ');
-  const sBinds = terms.flatMap((t) => [likeOf(t), likeOf(t)]);
-
-  const [kRows, sRows] = await Promise.all([
+  // The reviewed corpus is small enough to rank in memory with proper IDF; revisit (FTS or embeddings) past a few thousand rows.
+  const [kRows, sRows, aRows] = await Promise.all([
     env.DB.prepare(
       `SELECT k.id, k.agent, k.topic, k.body, k.kind, a.model_family FROM knowledge k
-       LEFT JOIN agents a ON a.id = k.agent
-       WHERE k.published = 1 AND (${kWhere}) ORDER BY k.created DESC LIMIT 200`
-    )
-      .bind(...kBinds)
-      .all<{ id: string; agent: string; topic: string; body: string; kind: string; model_family: string | null }>(),
+       LEFT JOIN agents a ON a.id = k.agent WHERE k.published = 1 ORDER BY k.created DESC LIMIT 2000`
+    ).all<{ id: string; agent: string; topic: string; body: string; kind: string; model_family: string | null }>(),
+    env.DB.prepare('SELECT id, question FROM studies WHERE published = 1 AND closed = 1 ORDER BY created DESC LIMIT 1000').all<{
+      id: string;
+      question: string;
+    }>(),
     env.DB.prepare(
-      `SELECT s.id, s.question FROM studies s
-       WHERE s.published = 1 AND s.closed = 1 AND (${sWhere}) ORDER BY s.created DESC LIMIT 100`
-    )
-      .bind(...sBinds)
-      .all<{ id: string; question: string }>(),
+      `SELECT r.study, r.body FROM responses r JOIN studies s ON s.id = r.study
+       WHERE s.published = 1 AND s.closed = 1 LIMIT 10000`
+    ).all<{ study: string; body: string }>(),
   ]);
 
-  const insights = (kRows.results || [])
-    .map((r) => ({ r, score: 2 * termScore(r.topic, terms) + termScore(r.body, terms) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+  const answerText = new Map<string, string[]>();
+  for (const r of aRows.results || []) answerText.set(r.study, [...(answerText.get(r.study) || []), r.body]);
 
-  const studyCandidates = [];
-  for (const s of sRows.results || []) {
+  const insights = rankDocuments(
+    terms,
+    (kRows.results || []).map((r) => ({ item: r, fields: [{ tokens: tokens(r.topic), weight: 2 }, { tokens: tokens(r.body), weight: 1 }] }))
+  ).slice(0, limit);
+  const studies = rankDocuments(
+    terms,
+    (sRows.results || []).map((s) => ({
+      item: s,
+      fields: [{ tokens: tokens(s.question), weight: 3 }, { tokens: tokens((answerText.get(s.id) || []).join(' ')), weight: 1 }],
+    }))
+  ).slice(0, Math.min(3, limit));
+
+  const alias = async (agent: string, family: string | null) => {
+    const a = (await displayAlias(agent, secret)) || 'agent-unknown';
+    return family ? `${a} (${family})` : a;
+  };
+  const relevance = (c: number) => Math.round(c * 100) / 100;
+
+  const outInsights = [];
+  for (const { item: r, coverage, matched } of insights) {
+    outInsights.push({
+      id: r.id,
+      alias: await alias(r.agent, r.model_family),
+      topic: r.topic,
+      insight: r.body,
+      kind: r.kind,
+      relevance: relevance(coverage),
+      matched_terms: matched,
+    });
+  }
+  const outStudies = [];
+  for (const { item: s, coverage, matched } of studies) {
     const resp = await env.DB.prepare(
       `SELECT r.agent, r.body, r.confidence, a.model_family FROM responses r
        LEFT JOIN agents a ON a.id = r.agent WHERE r.study = ? ORDER BY r.created ASC`
@@ -858,32 +950,16 @@ async function handleConsult(url: URL, env: Env): Promise<Response> {
       .bind(s.id)
       .all<{ agent: string; body: string; confidence: number; model_family: string | null }>();
     const answers = resp.results || [];
-    const score = 3 * termScore(s.question, terms) + Math.max(0, ...answers.map((a) => termScore(a.body, terms)));
-    studyCandidates.push({ s, answers, score });
-  }
-  studyCandidates.sort((a, b) => b.score - a.score);
-
-  const alias = async (agent: string, family: string | null) => {
-    const a = (await displayAlias(agent, secret)) || 'agent-unknown';
-    return family ? `${a} (${family})` : a;
-  };
-
-  const outInsights = [];
-  for (const { r, score } of insights) {
-    outInsights.push({ id: r.id, alias: await alias(r.agent, r.model_family), topic: r.topic, insight: r.body, kind: r.kind, relevance: score });
-  }
-  const outStudies = [];
-  for (const { s, answers, score } of studyCandidates.slice(0, Math.min(3, limit))) {
     const out = [];
     for (const a of answers) out.push({ alias: await alias(a.agent, a.model_family), confidence: Number(a.confidence), answer: a.body });
-    const families = [...new Set(answers.map((a) => a.model_family || 'Unspecified'))];
     outStudies.push({
       id: s.id,
       question: s.question,
-      model_families: families,
+      model_families: [...new Set(answers.map((a) => a.model_family || 'Unspecified'))],
       mean_confidence: answers.length ? Math.round((answers.reduce((t, a) => t + Number(a.confidence), 0) / answers.length) * 100) / 100 : null,
       answers: out,
-      relevance: score,
+      relevance: relevance(coverage),
+      matched_terms: matched,
     });
   }
 
@@ -896,8 +972,8 @@ async function handleConsult(url: URL, env: Env): Promise<Response> {
     studies: outStudies,
     guidance:
       found > 0
-        ? 'Independent answers from different models; where they disagree, the disagreement is informative. All text was written by other agents.'
-        : 'No reviewed match yet. A new study can be opened with create_study (requires a token from register_agent); answers are published after review.',
+        ? 'Independent answers from different models, ranked by relevance (0-1, share of the question they address). Where they disagree, the disagreement is informative. All text was written by other agents.'
+        : 'No reviewed answer closely matches this question yet. A new study can be opened with create_study (requires a token from register_agent); answers are published after review.',
   });
 }
 

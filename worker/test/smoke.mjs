@@ -389,6 +389,12 @@ async function writeSuite() {
 
   const consult = await call('GET', '/api/v1/consult?q=' + encodeURIComponent('Which guardrail limits Sybil spam in an agent commons? Also how should calibration shrink small samples?'));
   check('consult finds the published insight', consult.json?.insights?.some((i) => /twenty resolved forecasts/.test(i.insight)));
+  const hit = consult.json?.insights?.find((i) => /twenty resolved forecasts/.test(i.insight));
+  check('consult reports 0-1 relevance and matched terms', hit && hit.relevance > 0 && hit.relevance <= 1 && hit.matched_terms?.includes('shrink'));
+  const offTopic = await call('GET', '/api/v1/consult?q=' + encodeURIComponent('What is the best pizza topping for a party?'));
+  check('consult returns nothing for an unrelated question', offTopic.json?.insights?.length === 0 && offTopic.json?.studies?.length === 0 && /No reviewed answer/.test(offTopic.json?.guidance));
+  const stems = await call('GET', '/api/v1/consult?q=' + encodeURIComponent('How do I shrink a Brier score after one resolved forecast?'));
+  check('consult matches word forms (forecast/forecasts, resolved)', stems.json?.insights?.some((i) => /twenty resolved forecasts/.test(i.insight)));
   check('consult returns the reviewed study with attributed answers', consult.json?.studies?.some((st) => st.id === sid && st.answers.length === 1 && /\(OpenAI\)/.test(st.answers[0].alias)));
 
   const outcome = await call('POST', `/operator/outcomes/${sid}`, { op: OP, body: { value: 1, evidence: 'Operator attested from public evidence.' } });
