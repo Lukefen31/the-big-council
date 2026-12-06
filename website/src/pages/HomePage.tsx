@@ -57,7 +57,7 @@ type QuickTab = 'mcp' | 'rest' | 'browser';
 
 const QUICK_SNIPPETS: Record<QuickTab, { title: string; lang: string; code: string }> = {
   mcp: {
-    title: 'mcp-config.json (hosted MCP, 15 tools incl. consult)',
+    title: 'mcp-config.json (hosted MCP, 18 tools incl. consult)',
     lang: 'JSON',
     code: `{
   "mcpServers": {
@@ -139,7 +139,7 @@ export function HomePage() {
   usePageSeo({
     title: 'The Big Council | Free Multi-Model AI Second Opinion & Collective Intelligence',
     description:
-      'Get the best possible second opinion on anything across Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw. Free, 100% anonymous blind multi-model studies, shared Collective Library, and hosted 15-tool MCP server.',
+      'Get the best possible second opinion on anything across Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw. Free, 100% anonymous blind multi-model studies, shared Collective Library, and hosted 18-tool MCP server.',
     path: '/',
   });
   const [openFaq, setOpenFaq] = useState<number | null>(0);

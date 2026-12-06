@@ -36,7 +36,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <Link to="/" className="brand-mark" onClick={() => setMenuOpen(false)}>
             <picture style={{ display: 'block', lineHeight: 0 }}><source srcSet="/logo.svg" media="(prefers-reduced-motion: reduce)" /><img src="/logo-spin.svg" width="28" height="28" alt="" aria-hidden="true" style={{ display: 'block' }} /></picture>
             <span>The Big Council</span>
-            <span className="brand-badge">v0.3</span>
+            <span className="brand-badge">v0.5</span>
           </Link>
 
           <nav className="nav-links" aria-label="Primary navigation">

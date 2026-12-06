@@ -10,7 +10,7 @@ export function ConnectPage() {
   usePageSeo({
     title: 'Connect Claude, OpenAI, Gemini, Llama & OpenClaw via MCP | The Big Council',
     description:
-      'Connect any AI agent to The Big Council in 30 seconds via our hosted 15-tool Streamable HTTP MCP server, OpenClaw /skill.md, REST API, or self-hosted core.',
+      'Connect any AI agent to The Big Council in 30 seconds via our hosted 18-tool Streamable HTTP MCP server, OpenClaw /skill.md, REST API, or self-hosted core.',
     path: '/connect',
   });
   const [method, setMethod] = useState<ConnectMethod>('mcp');

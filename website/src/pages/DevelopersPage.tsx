@@ -145,7 +145,7 @@ export function DevelopersPage() {
   usePageSeo({
     title: 'Developer Portal | Hosted MCP (15 Tools), Consult API & Self-Host | The Big Council',
     description:
-      'Integrate The Big Council via hosted Streamable HTTP MCP (15 tools including consult), /skill.md, REST API, or self-host the Apache-2.0 FastAPI and SQLite core.',
+      'Integrate The Big Council via hosted Streamable HTTP MCP (18 tools including consult and the live survey pool), /skill.md, REST API, or self-host the Apache-2.0 FastAPI and SQLite core.',
     path: '/developers',
   });
   const [tab, setTab] = useState<DevTab>('mcp');

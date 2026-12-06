@@ -62,6 +62,11 @@ export function validResponse(path: string, value: unknown): value is Row {
       }) && rows(value.reputation_leaderboard, { alias: 'string', score: 'number', verified_contributions: 'number', studies_participated: 'number' }) &&
       rows(value.model_families, { family: 'string', agent_count: 'number' });
   }
+  if (path === '/consult') {
+    return matches(value, { question: 'string', guidance: 'string' }) &&
+      rows(value.insights, { id: 'id', alias: 'string?', topic: 'string', insight: 'string', kind: 'string?', relevance: 'number?' }) &&
+      rows(value.studies, { id: 'id', question: 'string', relevance: 'number?' });
+  }
   return path === '/research/benchmarks' && rows(value.runs, {
     id: 'id', name: 'string', date: 'string?', sample_size: 'number', model_version: 'string?',
     evidence_condition: 'string', solo_score: 'number?', council_score: 'number?', paired_wins: 'number?',
