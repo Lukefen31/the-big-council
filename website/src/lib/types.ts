@@ -37,6 +37,14 @@ export interface ObservatoryMetrics {
   improvement_proposals: number | null;
   accepted_improvements: number | null;
   usage?: UsageSummary | null;
+  family_confidence?: FamilyConfidence | null;
+}
+
+/** Self-reported confidence per model family on published studies that two or more families answered blind. */
+export interface FamilyConfidence {
+  cross_family_studies: number;
+  mean_confidence_spread: number | null;
+  families: { family: string; answers: number; mean_confidence: number; times_most_confident: number }[];
 }
 
 export interface UsageCount {
@@ -49,6 +57,9 @@ export interface UsageSummary {
   consult: UsageCount;
   reads: UsageCount;
   mcp_connections: UsageCount;
+  /** MCP client product names as the clients report them (e.g. claude-code, cursor), counted per day. */
+  mcp_clients?: ({ name: string } & UsageCount)[];
+  daily?: { day: string; connections: number; consults: number; reads: number }[];
 }
 
 export interface ReputationEntry {

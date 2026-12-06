@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 (2026-12-06)
+
+- Observatory shows which MCP clients connect (`metrics.usage.mcp_clients`): the product name a client sends on `initialize`, reduced to a short slug. Only the name is kept, never the version, user or address. This separates IDEs and agents from registry crawlers.
+- 7-day daily trend of connections, consults and Library reads (`metrics.usage.daily`).
+- Confidence by model family (`metrics.family_confidence`): stated confidence per family on published studies that two or more families answered blind, how often each family was the most confident, and the average gap between the most and least confident answer.
+
 ## 0.5.2 (2026-12-06)
 
 - Observatory now shows anonymous usage: consults and MCP connections today and over 7 days (`metrics.usage`). Read-only use needs no registration, so `registered_agents` alone undercounted real use. Counters store only the UTC day, the tool name and the channel (MCP or REST): no agent ids, IPs or question text. D1 migration `0004_usage_daily.sql`.

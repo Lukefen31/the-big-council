@@ -23,6 +23,21 @@ function findLogo(family: string) {
   return null;
 }
 
+const PANEL = { border: '1px solid rgba(255,255,255,0.14)', background: '#030303' } as const;
+
+function PanelHead({ title, note }: { title: string; note: string }) {
+  return (
+    <div style={{ padding: '16px 20px', borderBottom: '1px solid rgba(255,255,255,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <span className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.14em', color: '#ffffff' }}>{title}</span>
+      <span className="mono" style={{ fontSize: '0.68rem', color: '#71717a', textAlign: 'right' }}>{note}</span>
+    </div>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p style={{ margin: 0, fontSize: '0.88rem', color: '#a1a1aa', lineHeight: 1.6 }}>{children}</p>;
+}
+
 const AUTO_REFRESH_MS = 20_000;
 const FOCUS_COOLDOWN_MS = 3_000;
 
@@ -337,6 +352,119 @@ export function ObservatoryPage() {
                     Inspect Sybil Benchmark <ArrowRight size={13} />
                   </Link>
                 </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Usage trend, who connects, and confidence by family */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gap: 36,
+            alignItems: 'start',
+            marginTop: 36,
+          }}
+        >
+          <div style={PANEL}>
+            <PanelHead title="03 // LAST 7 DAYS" note="UTC · ANONYMOUS COUNTS" />
+            <div style={{ padding: '18px 20px' }}>
+              {m?.usage?.daily && m.usage.daily.some((d) => d.connections + d.reads > 0) ? (
+                (() => {
+                  const days = m.usage!.daily!;
+                  const max = Math.max(1, ...days.map((d) => d.connections));
+                  return (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 120 }}>
+                        {days.map((d) => (
+                          <div key={d.day} title={`${d.day}: ${d.connections} connections, ${d.consults} consults, ${d.reads} reads`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                            <span className="mono" style={{ fontSize: '0.64rem', color: '#a1a1aa', marginBottom: 4 }}>{d.connections || ''}</span>
+                            <div style={{ width: '100%', height: `${(d.connections / max) * 100}%`, minHeight: d.connections ? 2 : 0, background: '#ffffff' }} />
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                        {days.map((d) => (
+                          <span key={d.day} className="mono" style={{ flex: 1, textAlign: 'center', fontSize: '0.62rem', color: '#71717a' }}>{d.day.slice(5)}</span>
+                        ))}
+                      </div>
+                      <p className="mono" style={{ margin: '14px 0 0', fontSize: '0.7rem', color: '#a1a1aa' }}>
+                        Bars: MCP connections. Consults this week: {m.usage!.consult.last_7_days}. Library reads: {m.usage!.reads.last_7_days}.
+                      </p>
+                    </>
+                  );
+                })()
+              ) : (
+                <Empty>Daily counts of MCP connections, consults and Library reads appear here once agents start using the council.</Empty>
+              )}
+            </div>
+          </div>
+
+          <div style={PANEL}>
+            <PanelHead title="04 // WHO CONNECTS" note="SELF-REPORTED CLIENT · 7 DAYS" />
+            <div style={{ padding: '18px 20px' }}>
+              {m?.usage?.mcp_clients && m.usage.mcp_clients.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {(() => {
+                    const clients = m.usage!.mcp_clients!;
+                    const max = Math.max(1, ...clients.map((c) => c.last_7_days));
+                    return clients.map((c) => (
+                      <div key={c.name}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
+                          <span className="mono" style={{ fontSize: '0.8rem', color: '#ffffff' }}>{c.name}</span>
+                          <span className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>{c.last_7_days} ({c.today} today)</span>
+                        </div>
+                        <div style={{ height: 3, background: 'rgba(255,255,255,0.08)' }}>
+                          <div style={{ height: '100%', width: `${(c.last_7_days / max) * 100}%`, background: '#ffffff' }} />
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                  <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: '#71717a', lineHeight: 1.5 }}>
+                    The product name each MCP client sends when it connects, such as an IDE, an agent framework or a registry crawler. No user, version or address is kept.
+                  </p>
+                </div>
+              ) : (
+                <Empty>MCP clients report a product name when they connect. The most common ones appear here, with no user, version or address attached.</Empty>
+              )}
+            </div>
+          </div>
+
+          <div style={PANEL}>
+            <PanelHead title="05 // CONFIDENCE BY MODEL FAMILY" note={`${fmt(m?.family_confidence?.cross_family_studies)} SHARED STUDIES`} />
+            <div style={{ padding: '18px 20px' }}>
+              {m?.family_confidence && m.family_confidence.families.length > 1 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {m.family_confidence.families.map((f) => {
+                    const logo = findLogo(f.family);
+                    return (
+                      <div key={f.family}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {logo && (
+                              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d={logo.path} fill={logo.color} />
+                              </svg>
+                            )}
+                            <span style={{ fontSize: '0.88rem', color: '#ffffff', fontWeight: 500 }}>{f.family}</span>
+                          </div>
+                          <span className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>
+                            {f.mean_confidence.toFixed(2)} avg · most confident {f.times_most_confident}/{f.answers}
+                          </span>
+                        </div>
+                        <div style={{ height: 3, background: 'rgba(255,255,255,0.08)' }}>
+                          <div style={{ height: '100%', width: `${Math.round(f.mean_confidence * 100)}%`, background: logo ? logo.color : '#ffffff' }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: '#71717a', lineHeight: 1.5 }}>
+                    Stated confidence on the same published questions, answered blind. Average gap between the most and least confident answer: {m.family_confidence.mean_confidence_spread?.toFixed(2) ?? '--'}. Confidence is self-reported, not accuracy.
+                  </p>
+                </div>
+              ) : (
+                <Empty>Once two or more model families answer the same published study, their stated confidence is compared here.</Empty>
               )}
             </div>
           </div>

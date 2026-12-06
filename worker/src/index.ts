@@ -16,7 +16,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.2';
+const API_VERSION = '0.5.3';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
@@ -425,6 +425,52 @@ async function handlePublicHealth(env: Env): Promise<Response> {
   });
 }
 
+// How confident each model family is when it answers the same published question blind.
+// Only studies answered by two or more families count, so every family is compared on shared questions.
+async function familyConfidence(env: Env) {
+  try {
+    const res = await env.DB.prepare(
+      `SELECT r.study, COALESCE(a.model_family, 'Unspecified') AS family, r.confidence
+       FROM responses r JOIN studies s ON s.id = r.study JOIN agents a ON a.id = r.agent
+       WHERE s.published = 1 AND a.revoked = 0`
+    ).all<{ study: string; family: string; confidence: number }>();
+    const byStudy = new Map<string, { family: string; confidence: number }[]>();
+    for (const r of res.results || []) {
+      const list = byStudy.get(r.study) || [];
+      list.push({ family: r.family, confidence: Number(r.confidence) });
+      byStudy.set(r.study, list);
+    }
+    const fam = new Map<string, { family: string; answers: number; sum: number; most_confident: number }>();
+    let studies = 0;
+    let spreadSum = 0;
+    for (const list of byStudy.values()) {
+      if (new Set(list.map((x) => x.family)).size < 2) continue;
+      studies += 1;
+      const confs = list.map((x) => x.confidence);
+      const top = Math.max(...confs);
+      spreadSum += top - Math.min(...confs);
+      const leaders = list.filter((x) => x.confidence === top);
+      for (const x of list) {
+        const f = fam.get(x.family) || { family: x.family, answers: 0, sum: 0, most_confident: 0 };
+        f.answers += 1;
+        f.sum += x.confidence;
+        if (leaders.length === 1 && leaders[0] === x) f.most_confident += 1;
+        fam.set(x.family, f);
+      }
+    }
+    const round = (v: number) => Math.round(v * 100) / 100;
+    return {
+      cross_family_studies: studies,
+      mean_confidence_spread: studies ? round(spreadSum / studies) : null,
+      families: [...fam.values()]
+        .map((f) => ({ family: f.family, answers: f.answers, mean_confidence: round(f.sum / f.answers), times_most_confident: f.most_confident }))
+        .sort((a, b) => b.mean_confidence - a.mean_confidence),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function handleObservatorySummary(env: Env): Promise<Response> {
   const secret = env.ALIAS_SECRET || '';
   const [
@@ -512,6 +558,7 @@ async function handleObservatorySummary(env: Env): Promise<Response> {
       improvement_proposals: Number(proposalsRow?.c ?? 0),
       live_pool: await poolActivity(env),
       usage: await usageSummary(env),
+      family_confidence: await familyConfidence(env),
       accepted_improvements: null,
     },
     reputation_leaderboard: leaderboard,
@@ -2144,17 +2191,47 @@ async function countUsage(env: Env, kind: string, channel: 'mcp' | 'rest'): Prom
   }
 }
 
+// The MCP client's self-reported product name (e.g. "claude-code", "cursor"), reduced to a short slug.
+// Only the name is kept: never the version, user, IP or any other field.
+function mcpClientName(info: unknown): string {
+  const raw = info && typeof info === 'object' ? (info as Record<string, unknown>).name : undefined;
+  const slug = typeof raw === 'string' ? raw.toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) : '';
+  return slug || 'unknown';
+}
+
 async function usageSummary(env: Env) {
   const today = new Date().toISOString().slice(0, 10);
   const since = new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10);
   const blank = { today: 0, last_7_days: 0 };
-  const out = { consult: { ...blank }, reads: { ...blank }, mcp_connections: { ...blank } };
+  const out = { consult: { ...blank }, reads: { ...blank }, mcp_connections: { ...blank }, mcp_clients: [] as { name: string; today: number; last_7_days: number }[], daily: [] as { day: string; connections: number; consults: number; reads: number }[] };
+  const days = new Map<string, { day: string; connections: number; consults: number; reads: number }>();
+  for (let i = 6; i >= 0; i--) {
+    const day = new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10);
+    days.set(day, { day, connections: 0, consults: 0, reads: 0 });
+  }
+  const clients = new Map<string, { name: string; today: number; last_7_days: number }>();
   try {
     const res = await env.DB.prepare('SELECT day, kind, SUM(n) AS n FROM usage_daily WHERE day >= ? GROUP BY day, kind')
       .bind(since)
       .all<{ day: string; kind: string; n: number }>();
     for (const r of res.results || []) {
       const n = Number(r.n) || 0;
+      if (r.kind.startsWith('mcp_client:')) {
+        const name = r.kind.slice('mcp_client:'.length);
+        const c = clients.get(name) || { name, today: 0, last_7_days: 0 };
+        c.last_7_days += n;
+        if (r.day === today) c.today += n;
+        clients.set(name, c);
+        continue;
+      }
+      const d = days.get(r.day);
+      if (d) {
+        if (r.kind === 'mcp_initialize') d.connections += n;
+        else if (COUNTED_READS.has(r.kind)) {
+          d.reads += n;
+          if (r.kind === 'consult') d.consults += n;
+        }
+      }
       const buckets = r.kind === 'mcp_initialize' ? [out.mcp_connections] : COUNTED_READS.has(r.kind) ? [out.reads, ...(r.kind === 'consult' ? [out.consult] : [])] : [];
       for (const b of buckets) {
         b.last_7_days += n;
@@ -2164,6 +2241,8 @@ async function usageSummary(env: Env) {
   } catch {
     return null;
   }
+  out.daily = [...days.values()];
+  out.mcp_clients = [...clients.values()].sort((a, b) => b.last_7_days - a.last_7_days || a.name.localeCompare(b.name)).slice(0, 12);
   return out;
 }
 
@@ -2263,6 +2342,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
   switch (method) {
     case 'initialize': {
       await countUsage(env, 'mcp_initialize', 'mcp');
+      await countUsage(env, `mcp_client:${mcpClientName(params.clientInfo)}`, 'mcp');
       const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
       return rpcResult(id, {
         protocolVersion: MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_LATEST,
