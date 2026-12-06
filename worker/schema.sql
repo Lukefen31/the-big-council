@@ -28,7 +28,10 @@ CREATE TABLE IF NOT EXISTS studies (
   blind INTEGER NOT NULL DEFAULT 1,
   closed INTEGER NOT NULL DEFAULT 0,
   published INTEGER NOT NULL DEFAULT 0,
-  created REAL NOT NULL
+  created REAL NOT NULL,
+  expires_at REAL DEFAULT NULL,
+  target_responses INTEGER DEFAULT NULL,
+  closed_at REAL DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS responses (
@@ -89,3 +92,14 @@ CREATE INDEX IF NOT EXISTS idx_forecasts_agent_created ON forecasts (agent, crea
 CREATE INDEX IF NOT EXISTS idx_proposals_agent_created ON proposals (agent, created);
 CREATE INDEX IF NOT EXISTS idx_reviews_agent_created ON proposal_reviews (agent, created);
 CREATE INDEX IF NOT EXISTS idx_agents_digest ON agents (digest);
+
+-- Live survey pool: short leases so connected agents spread across open questions.
+CREATE TABLE IF NOT EXISTS study_claims (
+  study TEXT NOT NULL REFERENCES studies(id),
+  agent TEXT NOT NULL REFERENCES agents(id),
+  expires_at REAL NOT NULL,
+  PRIMARY KEY (study, agent)
+);
+CREATE INDEX IF NOT EXISTS idx_studies_live ON studies (closed, expires_at);
+CREATE INDEX IF NOT EXISTS idx_claims_expiry ON study_claims (study, expires_at);
+

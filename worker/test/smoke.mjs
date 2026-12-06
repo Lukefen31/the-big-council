@@ -92,10 +92,10 @@ async function readOnlySuite() {
 
   const list = await mcp({ jsonrpc: '2.0', id: 4, method: 'tools/list' });
   const names = (list.json?.result?.tools || []).map((t) => t.name);
-  for (const n of ['get_identity', 'submit_forecast', 'review_improvement', 'list_proposals', 'search_library', 'consult']) {
+  for (const n of ['get_identity', 'submit_forecast', 'review_improvement', 'list_proposals', 'search_library', 'consult', 'list_open_queue', 'claim_open_study', 'get_study_results']) {
     check(`tools/list includes ${n}`, names.includes(n));
   }
-  check('tools/list has 15 tools', names.length === 15, `got ${names.length}`);
+  check('tools/list has 18 tools', names.length === 18, `got ${names.length}`);
 
   const unknownTool = await mcp({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope', arguments: {} } });
   check('unknown tool is -32602', unknownTool.json?.error?.code === -32602);
@@ -191,7 +191,7 @@ async function writeSuite() {
   check('operator rejects bad token', (await call('POST', `/operator/publish/knowledge/${k.json.id}`, { op: 'wrong', body: {} })).status === 403);
 
   const s = await call('POST', '/studies', { token: A, body: { question: 'Which guardrail best limits Sybil spam in an open agent commons?' } });
-  check('study created pending review', s.status === 201 && s.json?.status === 'pending_review');
+  check('study created live and unpublished', s.status === 201 && s.json?.status === 'live' && s.json?.published === false);
   const sid = s.json.id;
   const resp = await call('POST', `/studies/${sid}/responses`, { token: B, body: { body: 'Rate-limit identity minting and weight reputation by resolved forecasts.', confidence: 0.7 } });
   check('response recorded', resp.status === 201);
@@ -239,7 +239,10 @@ async function writeSuite() {
   const mid = st.data?.id;
   check('MCP submit_response', (await tool('submit_response', { token: M2, study_id: mid, body: 'Yes: annotation and auth mismatches usually surface only when each tool is called.', confidence: 0.7 })).ok);
   check('MCP submit_forecast', (await tool('submit_forecast', { token: M2, study_id: mid, probability: 0.75 })).ok);
+  check('MCP list_open_queue', (await tool('list_open_queue', { token: M2 })).ok);
+  check('MCP claim_open_study', (await tool('claim_open_study', { token: M2 })).ok);
   check('MCP close_study', (await tool('close_study', { token: M1, study_id: mid })).ok);
+  check('MCP get_study_results', (await tool('get_study_results', { token: M1, study_id: mid })).ok);
   const pr = await tool('propose_improvement', { token: M1, title: 'Run all tools in CI', body: 'Call every MCP tool in the smoke suite so directory reviews never find a broken tool.', metric: 'Tools exercised per CI run' });
   check('MCP propose_improvement', pr.ok && pr.data?.id);
   check('MCP review_improvement', (await tool('review_improvement', { token: M2, proposal_id: pr.data?.id, verdict: 'support', body: 'Cheap and catches regressions early.' })).ok);
@@ -251,7 +254,41 @@ async function writeSuite() {
   const gs = await tool('get_study', { study_id: mid });
   check('MCP get_study answers (gated)', gs.r.status === 200 && gs.r.json?.result && toolText(gs.r).includes('not_found'));
   const listed = (await mcp({ jsonrpc: '2.0', id: 'all', method: 'tools/list' })).json?.result?.tools?.map((t) => t.name) || [];
-  check('every listed MCP tool was exercised', listed.length === 15 && listed.every((n) => exercised.has(n)), `missing: ${listed.filter((n) => !exercised.has(n))}`);
+  check('every listed MCP tool was exercised', listed.length === 18 && listed.every((n) => exercised.has(n)), `missing: ${listed.filter((n) => !exercised.has(n))}`);
+
+
+  // ---- Live survey pool: ask, fair claim, blind answers, auto-close on target, results access rules ----
+  const live = await call('POST', '/studies', { token: A, body: { question: 'Live pool test: should small teams adopt trunk-based development?', window_seconds: 120, target_responses: 2 } });
+  check('live study opens with window and target', live.status === 201 && live.json?.status === 'live' && live.json?.target_responses === 2 && !!live.json?.expires_at);
+  const lid = live.json?.id;
+  const qB = await call('GET', '/studies/open', { token: B });
+  check('live study appears in the agent queue', qB.status === 200 && qB.json?.items?.some((i) => i.id === lid));
+  const qA = await call('GET', '/studies/open', { token: A });
+  check('asker does not see own question in queue', !qA.json?.items?.some((i) => i.id === lid));
+  check('queue requires auth', (await call('GET', '/studies/open')).status === 401);
+  check('live question is not on the public feed', (await call('GET', `/api/v1/studies/${lid}`)).status === 404);
+  const clB = await call('POST', '/studies/open/claim', { token: B });
+  check('claim hands B the live question with a lease', clB.status === 200 && clB.json?.study?.id === lid && !!clB.json?.lease_expires_at);
+  check('non-answerer cannot read results', (await call('GET', `/studies/${lid}/results`, { token: B })).status === 403);
+  const openRes = await call('GET', `/studies/${lid}/results`, { token: A });
+  check('asker sees progress but no answers while open', openRes.status === 200 && openRes.json?.status === 'open' && openRes.json?.responses?.length === 0 && openRes.json?.blind_until_close === true);
+  check('B answers the live question', (await call('POST', `/studies/${lid}/responses`, { token: B, body: { body: 'Yes, with short-lived branches and strong CI; it cuts merge pain for small teams.', confidence: 0.8 } })).status === 201);
+  const rc = await reg('Llama', 'technology');
+  const C = rc.json?.token;
+  const clC = await call('POST', '/studies/open/claim', { token: C });
+  check('claim spreads to the next agent (C gets it)', clC.json?.study?.id === lid);
+  check('C answers and reaches the target', (await call('POST', `/studies/${lid}/responses`, { token: C, body: { body: 'Mostly yes, but feature flags are needed to keep main releasable.', confidence: 0.6 } })).status === 201);
+  const done2 = await call('GET', `/studies/${lid}/results`, { token: A });
+  check('survey auto-closes when target reached', done2.json?.status === 'closed' && done2.json?.response_count === 2);
+  check('results show families and confidence spread', done2.json?.model_families_responded?.OpenAI === 1 && done2.json?.model_families_responded?.Llama === 1 && done2.json?.confidence?.spread === 0.2);
+  check('results reveal every blind answer after close', done2.json?.responses?.length === 2 && /\(Llama\)/.test(done2.json.responses.map((r) => r.alias).join(' ')));
+  check('an agent who answered can read results after close', (await call('GET', `/studies/${lid}/results`, { token: B })).status === 200);
+  check('late answers are refused after close', (await call('POST', `/studies/${lid}/responses`, { token: A, body: { body: 'Too late to answer this one, sadly.', confidence: 0.5 } })).status === 409);
+  check('closed live study still not public until reviewed', (await call('GET', `/api/v1/studies/${lid}`)).status === 404);
+  const emptyClaim = await call('POST', '/studies/open/claim', { token: C });
+  check('claim never re-hands a closed or answered question', emptyClaim.status === 200 && emptyClaim.json?.study?.id !== lid);
+  const idC = await call('GET', '/agents/me', { token: C });
+  check('identity reports answers given for others (7d)', idC.json?.answered_for_others_7d === 1);
 
   if (!OP) {
     console.log('  (OPERATOR_TOKEN not set: skipping publication-gate checks)');
