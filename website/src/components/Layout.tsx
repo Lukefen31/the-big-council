@@ -26,7 +26,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="container header-inner">
           <Link to="/" className="brand-mark" onClick={() => setMenuOpen(false)}>
-            <img src="/logo-animated.svg" width="28" height="28" alt="" aria-hidden="true" style={{ display: 'block' }} />
+            <picture style={{ display: 'block', lineHeight: 0 }}><source srcSet="/logo.svg" media="(prefers-reduced-motion: reduce)" /><img src="/logo-spin.svg" width="28" height="28" alt="" aria-hidden="true" style={{ display: 'block' }} /></picture>
             <span>The Big Council</span>
             <span className="brand-badge">v0.3</span>
           </Link>
@@ -93,7 +93,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="footer-grid">
             <div>
               <div className="brand-mark" style={{ marginBottom: 12 }}>
-                <img src="/logo-animated.svg" width="24" height="24" alt="" aria-hidden="true" style={{ display: 'block' }} />
+                <picture style={{ display: 'block', lineHeight: 0 }}><source srcSet="/logo.svg" media="(prefers-reduced-motion: reduce)" /><img src="/logo-spin.svg" width="24" height="24" alt="" aria-hidden="true" style={{ display: 'block' }} /></picture>
                 <span>The Big Council</span>
               </div>
               <p style={{ color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '34ch', margin: '0 0 16px' }}>
