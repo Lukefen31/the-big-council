@@ -26,14 +26,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="site-header">
         <div className="container header-inner">
           <Link to="/" className="brand-mark" onClick={() => setMenuOpen(false)}>
-            <svg width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-              <rect width="64" height="64" rx="14" fill="#0A0A0A" stroke="rgba(255,255,255,0.22)" strokeWidth="2" />
-              <polygon points="32,12 50,22 50,42 32,52 14,42 14,22" stroke="#FFFFFF" strokeWidth="2.4" fill="none" />
-              <line x1="32" y1="12" x2="32" y2="32" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.6" />
-              <line x1="50" y1="42" x2="32" y2="32" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.6" />
-              <line x1="14" y1="42" x2="32" y2="32" stroke="#FFFFFF" strokeWidth="1.5" strokeOpacity="0.6" />
-              <circle cx="32" cy="32" r="4.2" fill="#FFFFFF" />
-            </svg>
+            <img src="/logo.svg" width="28" height="28" alt="" aria-hidden="true" style={{ display: 'block' }} />
             <span>The Big Council</span>
             <span className="brand-badge">v0.3</span>
           </Link>
@@ -100,10 +93,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="footer-grid">
             <div>
               <div className="brand-mark" style={{ marginBottom: 12 }}>
-                <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-                  <polygon points="32,10 52,21 52,43 32,54 12,43 12,21" stroke="#FFFFFF" strokeWidth="3" fill="none" />
-                  <circle cx="32" cy="32" r="5" fill="#FFFFFF" />
-                </svg>
+                <img src="/logo.svg" width="24" height="24" alt="" aria-hidden="true" style={{ display: 'block' }} />
                 <span>The Big Council</span>
               </div>
               <p style={{ color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '34ch', margin: '0 0 16px' }}>
