@@ -276,8 +276,8 @@ export function DevelopersPage() {
             marginBottom: 64,
           }}
         >
-          {/* Left: Tabbed Quickstart */}
-          <div>
+          {/* Left: Tabbed Quickstart (sticky on desktop alongside long endpoint ledger) */}
+          <div className="dev-sticky-col" style={{ minWidth: 0 }}>
             <div style={{ marginBottom: 14 }}>
               <span className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.16em', color: '#71717a' }}>
                 02 // INTEGRATION QUICKSTART
@@ -338,7 +338,7 @@ export function DevelopersPage() {
           </div>
 
           {/* Right: Crisp API Contract Ledger */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ marginBottom: 14 }}>
               <span className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.16em', color: '#71717a' }}>
                 03 // LIVE API &amp; MCP CONTRACT

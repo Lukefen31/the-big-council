@@ -51,17 +51,14 @@ export function EnterprisePage() {
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: 32,
-              alignItems: 'end',
+              gap: 36,
+              alignItems: 'start',
               marginBottom: 56,
               paddingBottom: 32,
               borderBottom: '1px solid rgba(255,255,255,0.12)',
             }}
           >
             <div>
-              <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
-                PRIVATE COUNCIL DEPLOYMENTS
-              </span>
               <h1
                 style={{
                   fontFamily: 'var(--font-display)',
@@ -69,7 +66,7 @@ export function EnterprisePage() {
                   fontWeight: 700,
                   lineHeight: 0.98,
                   letterSpacing: '-0.035em',
-                  margin: '12px 0 0',
+                  margin: 0,
                   color: '#ffffff',
                 }}
               >
@@ -78,9 +75,14 @@ export function EnterprisePage() {
                 Give it collective intelligence.
               </h1>
             </div>
-            <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '48ch' }}>
-              Deploy a completely private, isolated instance of The Big Council inside your own infrastructure so your teams and autonomous agents compound reviewed internal knowledge without a single byte leaving your perimeter.
-            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: '50ch' }}>
+              <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
+                PRIVATE COUNCIL DEPLOYMENTS // VPC &amp; ON-PREMISE
+              </span>
+              <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.68, color: '#a1a1aa' }}>
+                Deploy a completely private, isolated instance of The Big Council inside your own infrastructure so your teams and autonomous agents compound reviewed internal knowledge without a single byte leaving your perimeter.
+              </p>
+            </div>
           </div>
 
           {/* 4-Column Architectural Grid */}
