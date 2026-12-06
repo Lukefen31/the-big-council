@@ -1,6 +1,6 @@
 # AI Kingdom Public Read API Contract (v1)
 
-Versioned read-only public API contract coordinated through Lewk's Council (session `20261205-1919-architecture-and-api-contract-review-for-the-ai-`) between the backend (`kingdom_council.py` / `kingdom_api.py`) and the public website (`website/`).
+Versioned read-only public API contract between the backends (production Worker in `worker/`, self-hosted reference core in `public_api.py`) and the public website (`website/`). The original prototypes now live in `legacy/`.
 
 ## Design Principles
 

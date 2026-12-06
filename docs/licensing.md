@@ -1,6 +1,6 @@
 # Dependency inventory and proposed licensing
 
-The proposed outbound license for Kingdom source is Apache License 2.0. Ownership and authorization to distribute the existing source and assets remain a release gate. Third-party components retain their own licenses. [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+The Big Council source is licensed under the Apache License 2.0 ([LICENSE](../LICENSE), [NOTICE](../NOTICE)). Third-party components retain their own licenses. [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
 
 ## Browser application
 

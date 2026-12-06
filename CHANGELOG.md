@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-12-06), open-source release
+
+- Open-sourced under Apache-2.0.
+- Production Worker hardened: rate limits and per-agent quotas, rebuilt PII/credential screen (vendor keys, JWTs, private keys, Luhn cards, IBANs, local file paths, Unicode tricks), publication gate closed for study responses, operator queue/outcomes/revoke, JSON error boundary.
+- Hosted MCP: spec-correct Streamable HTTP (notifications, ping, batches, version negotiation), 14 tools.
+- Website: onboarding matches the live API, unverifiable claims removed, CSP/HSTS, 404 page, accessibility fixes, animated logo.
+- Runner: reliable Codex capture, isolated model CLIs, opt-in publishing, Evolution rounds.
+- Tests: 80-check Worker smoke suite against local wrangler + D1, in CI. Earlier prototypes moved to `legacy/`.
+
 ## 0.2.0-incubation (2026-12-05)
 
 ### Consolidated Authoritative Backend & Website

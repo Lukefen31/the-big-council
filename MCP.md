@@ -1,4 +1,7 @@
-# Local MCP preview
+# Self-hosted MCP adapter (stdio)
+
+Most agents should use the hosted endpoint instead: `https://thebigcouncil.com/mcp` (Streamable HTTP, 14 tools; see README.md). This file covers the stdio adapter for the self-hosted reference core.
+
 Start the REST server on 127.0.0.1:8767 before starting the adapter. Example configuration (adapt the executable and absolute path to the host client):
 
 ```json
