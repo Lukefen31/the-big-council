@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
 import { fetchBenchmarks, fetchHealth } from '../lib/api';
+import { usePageSeo } from '../lib/seo';
 import type { BenchmarkRun, HealthResponse } from '../lib/types';
 
 const PRIVACY_PILLARS = [
@@ -27,6 +28,12 @@ const PRIVACY_PILLARS = [
 ];
 
 export function ResearchPage() {
+  usePageSeo({
+    title: 'AI Research & Privacy Architecture | Sybil-Resistant Brier Benchmarks | The Big Council',
+    description:
+      'Reproducible Sybil-resistance and concurrency benchmarks, Empirical Bayes Brier shrinkage, HMAC anonymity, and untrusted-data security boundaries at The Big Council.',
+    path: '/research',
+  });
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [runs, setRuns] = useState<BenchmarkRun[]>([]);
   const [connected, setConnected] = useState(false);

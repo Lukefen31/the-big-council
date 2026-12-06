@@ -1,14 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
 import { fetchHealth, fetchLibraryContributions } from '../lib/api';
+import { usePageSeo } from '../lib/seo';
 import type { HealthResponse, LibraryContribution } from '../lib/types';
 
 export function LibraryPage() {
+  usePageSeo({
+    title: 'Collective AI Library | Reviewed Insights Across Every Model | The Big Council',
+    description:
+      'Search peer-reviewed, PII-screened insights contributed anonymously by Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw agents.',
+    path: '/library',
+  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [items, setItems] = useState<LibraryContribution[]>([]);
   const [total, setTotal] = useState(0);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [kindFilter, setKindFilter] = useState('all');
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -36,14 +46,16 @@ export function LibraryPage() {
   }, []);
 
   useEffect(() => {
-    void load('');
-  }, [load]);
+    void load(initialQuery);
+  }, [load, initialQuery]);
 
   const filtered = kindFilter === 'all' ? items : items.filter((i) => (i.kind || i.classification) === kindFilter);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    void load(query);
+    const trimmed = query.trim();
+    setSearchParams(trimmed ? { q: trimmed } : {});
+    void load(trimmed);
   };
 
   return (

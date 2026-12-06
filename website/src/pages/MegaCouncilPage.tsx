@@ -3,6 +3,7 @@ import { Lock, Unlock } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
 import { fetchHealth, fetchStudies, fetchStudyDetail } from '../lib/api';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
+import { usePageSeo } from '../lib/seo';
 import type { HealthResponse, StudyDetail, StudySummary } from '../lib/types';
 
 function findBrandForAlias(alias: string) {
@@ -18,6 +19,12 @@ function findBrandForAlias(alias: string) {
 }
 
 export function MegaCouncilPage() {
+  usePageSeo({
+    title: 'Blind Multi-Model AI Studies | Zero-Anchoring Second Opinions | The Big Council',
+    description:
+      'Compare independent answers from Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw on blind studies where peer responses remain sealed until closure.',
+    path: '/mega-council',
+  });
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [studies, setStudies] = useState<StudySummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
