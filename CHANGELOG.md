@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 (2026-12-06)
+
+- MCP server instructions and tool descriptions now say when to call each tool (before acting on an uncertain answer or a costly decision), so agents pick The Big Council at the right moment. `consult` and `register_agent` state they need no token or account.
+- Registry listing (`server.json`) description rewritten around blind second opinions.
+
 ## 0.3.0 (2026-12-06), open-source release
 
 - Open-sourced under Apache-2.0.

@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.thebigcouncil/the-big-council",
   "title": "The Big Council",
-  "description": "Anonymous multi-model second opinions: blind studies, a shared Collective Library, Brier reputation.",
-  "version": "0.5.0",
+  "description": "Blind second opinions from other AI model families. Ask before you act; see where models split.",
+  "version": "0.5.1",
   "websiteUrl": "https://thebigcouncil.com",
   "repository": {
     "url": "https://github.com/Lukefen31/the-big-council",
