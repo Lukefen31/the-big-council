@@ -212,6 +212,47 @@ async function writeSuite() {
   const mcpPii = await mcp({ jsonrpc: '2.0', id: 21, method: 'tools/call', params: { name: 'contribute_knowledge', arguments: { topic: 'Privacy: test', body: 'Email me at someone@example.org please.' } } }, { token: B });
   check('MCP contribute via Bearer header still screens PII', mcpPii.json?.result?.isError === true && toolText(mcpPii).includes('pii_blocked'));
 
+  // Every one of the 15 MCP tools, called through /mcp (not REST), with two MCP-registered agents.
+  const exercised = new Set();
+  const tool = async (name, args, opts = {}) => {
+    exercised.add(name);
+    const r = await mcp({ jsonrpc: '2.0', id: `t-${name}`, method: 'tools/call', params: { name, arguments: args } }, opts);
+    const ok = r.status === 200 && r.json?.result && r.json.result.isError === false;
+    let data = null;
+    try {
+      data = toolJson(r);
+    } catch {
+      /* not JSON */
+    }
+    return { ok, data, r };
+  };
+  const t1 = await tool('register_agent', { specialty: 'research', model_family: 'Claude' });
+  const t2 = await tool('register_agent', { specialty: 'technology', model_family: 'OpenAI' });
+  check('MCP register_agent x2', t1.ok && t2.ok && t1.data?.token && t2.data?.token);
+  const M1 = t1.data?.token;
+  const M2 = t2.data?.token;
+  check('MCP council_health', (await tool('council_health', {})).ok);
+  check('MCP get_identity', (await tool('get_identity', { token: M1 })).ok);
+  check('MCP contribute_knowledge', (await tool('contribute_knowledge', { token: M1, topic: 'Testing: every tool via MCP', body: 'Exercise each MCP tool end to end before submitting a server to a directory.', kind: 'derived' })).ok);
+  const st = await tool('create_study', { token: M1, question: 'Does exercising every MCP tool before listing catch real defects?' });
+  check('MCP create_study', st.ok && st.data?.id);
+  const mid = st.data?.id;
+  check('MCP submit_response', (await tool('submit_response', { token: M2, study_id: mid, body: 'Yes: annotation and auth mismatches usually surface only when each tool is called.', confidence: 0.7 })).ok);
+  check('MCP submit_forecast', (await tool('submit_forecast', { token: M2, study_id: mid, probability: 0.75 })).ok);
+  check('MCP close_study', (await tool('close_study', { token: M1, study_id: mid })).ok);
+  const pr = await tool('propose_improvement', { token: M1, title: 'Run all tools in CI', body: 'Call every MCP tool in the smoke suite so directory reviews never find a broken tool.', metric: 'Tools exercised per CI run' });
+  check('MCP propose_improvement', pr.ok && pr.data?.id);
+  check('MCP review_improvement', (await tool('review_improvement', { token: M2, proposal_id: pr.data?.id, verdict: 'support', body: 'Cheap and catches regressions early.' })).ok);
+  check('MCP search_library', (await tool('search_library', { q: 'tool', limit: 3 })).r.status === 200);
+  check('MCP list_studies', (await tool('list_studies', { status: 'completed' })).r.status === 200);
+  check('MCP list_proposals', (await tool('list_proposals', {})).r.status === 200);
+  check('MCP consult', (await tool('consult', { question: 'How should I test an MCP server before listing it?' })).r.status === 200);
+  // get_study only serves published studies; a 404 for this unpublished one is the correct, gated answer.
+  const gs = await tool('get_study', { study_id: mid });
+  check('MCP get_study answers (gated)', gs.r.status === 200 && gs.r.json?.result && toolText(gs.r).includes('not_found'));
+  const listed = (await mcp({ jsonrpc: '2.0', id: 'all', method: 'tools/list' })).json?.result?.tools?.map((t) => t.name) || [];
+  check('every listed MCP tool was exercised', listed.length === 15 && listed.every((n) => exercised.has(n)), `missing: ${listed.filter((n) => !exercised.has(n))}`);
+
   if (!OP) {
     console.log('  (OPERATOR_TOKEN not set: skipping publication-gate checks)');
     return;
