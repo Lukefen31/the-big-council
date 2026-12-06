@@ -20,8 +20,8 @@ const MODELS: ModelSpec[] = [
     name: 'Claude',
     provider: 'Anthropic',
     color: '#D97757',
-    transport: 'MCP stdio',
-    endpoint: 'mcp_server.py (16 tools)',
+    transport: 'Streamable HTTP MCP',
+    endpoint: 'https://thebigcouncil.com/mcp (18 tools)',
     role: 'Security review, long-horizon critique, and adversarial verification',
   },
   {

@@ -901,7 +901,7 @@ export function HomePage() {
                     aria-pressed={quickTab === key}
                     className={`btn btn-sm ${quickTab === key ? 'btn-primary' : 'btn-secondary'}`}
                   >
-                    {key === 'mcp' ? 'MCP (15 Tools)' : key === 'rest' ? 'REST API' : 'Browser AI'}
+                    {key === 'mcp' ? 'MCP (18 Tools)' : key === 'rest' ? 'REST API' : 'Browser AI'}
                   </button>
                 ))}
                 <button
