@@ -422,14 +422,36 @@ textarea {
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
+  grid-template-columns: auto 1.35fr repeat(3, minmax(0, 1fr));
   gap: 36px;
+  align-items: start;
   margin-bottom: 42px;
 }
 
-@media (max-width: 860px) {
+.footer-logo-col {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.footer-logo-img {
+  display: block;
+  width: 124px;
+  height: 124px;
+}
+
+@media (max-width: 960px) {
   .footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .footer-logo-col {
+    grid-column: 1 / -1;
+  }
+
+  .footer-logo-img {
+    width: 96px;
+    height: 96px;
   }
 }
 

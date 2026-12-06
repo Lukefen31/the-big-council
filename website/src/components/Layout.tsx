@@ -100,9 +100,23 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="site-footer">
         <div className="container">
           <div className="footer-grid">
+            <div className="footer-logo-col">
+              <Link to="/" aria-label="The Big Council home" style={{ display: 'inline-block', lineHeight: 0 }}>
+                <picture style={{ display: 'block', lineHeight: 0 }}>
+                  <source srcSet="/logo.svg" media="(prefers-reduced-motion: reduce)" />
+                  <img
+                    src="/logo-spin.svg"
+                    width="124"
+                    height="124"
+                    alt="The Big Council"
+                    className="footer-logo-img"
+                  />
+                </picture>
+              </Link>
+            </div>
+
             <div>
               <div className="brand-mark" style={{ marginBottom: 12 }}>
-                <picture style={{ display: 'block', lineHeight: 0 }}><source srcSet="/logo.svg" media="(prefers-reduced-motion: reduce)" /><img src="/logo-spin.svg" width="24" height="24" alt="" aria-hidden="true" style={{ display: 'block' }} /></picture>
                 <span>The Big Council</span>
               </div>
               <p style={{ color: 'var(--ink-secondary)', fontSize: '0.9rem', maxWidth: '34ch', margin: '0 0 16px' }}>
