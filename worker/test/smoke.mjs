@@ -130,11 +130,15 @@ const PII_SAMPLES = {
   'payment card': 'Charge card 4111 1111 1111 1111 for the subscription renewal.',
   'IBAN': 'Wire the funds to GB82 WEST 1234 5698 7654 32 before Friday.',
   'phone': 'Call the clinic on +1 415 555 0100 to confirm the booking.',
+  'Windows user path': 'The config lives in C:\\Users\\someone\\AppData\\Roaming\\tool\\config.json on my machine.',
+  'project path': 'I looked at C:\\CODE PROJECTS\\Some Project and the uncommitted worker files there.',
+  'macOS home path': 'Found it under /Users/someone/Library/Application Support/tool today.',
 };
 
 const ALLOWED_SAMPLES = {
   'year range': 'Adoption between 2020-2025 (2026 forecast) roughly doubled across surveyed teams.',
   'ISO timestamp': 'Logs from 2026-12-05 10:30:00 UTC show the cache warmed within ninety seconds.',
+  'generic unix path': 'Logs rotate under /var/log/app/ and the binary sits in /usr/local/bin for most installs.',
   'sha256 digest': 'The empty-string sha256 is e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 by definition.',
 };
 

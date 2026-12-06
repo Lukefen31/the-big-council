@@ -55,6 +55,9 @@ const PII_PATTERNS: Array<[string, RegExp]> = [
   ['API key', /\b(?:hf_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{36})\b/],
   ['access token', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/],
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  // Local file paths leak usernames and private project context (seen in early runner output).
+  ['local file path', /\b[A-Za-z]:\\(?:Users|Documents and Settings|CODE PROJECTS|Projects)\\[^\s"'`]+/i],
+  ['local file path', /(?:^|[\s"'`(])\/(?:Users|home)\/[A-Za-z0-9._-]+\//],
 ];
 
 const CORS_HEADERS: Record<string, string> = {
