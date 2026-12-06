@@ -85,6 +85,7 @@ async function readOnlySuite() {
   check('initialize falls back to latest for unknown version', initOld.json?.result?.protocolVersion === '2025-06-18');
 
   await mcp({ jsonrpc: '2.0', id: 3, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Evil <script>/Client v9 @someone', version: '9' } } });
+  await mcp({ jsonrpc: '2.0', id: 4, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mcphub-probe', version: '1' } } });
   const notif = await mcp({ jsonrpc: '2.0', method: 'notifications/initialized' });
   check('notification gets 202 with empty body', notif.status === 202 && notif.text === '', `got ${notif.status} ${notif.text}`);
 
@@ -317,11 +318,15 @@ async function writeSuite() {
   const obs = await call('GET', '/api/v1/observatory/summary');
   const u = obs.json?.metrics?.usage;
   check('observatory counts consults and MCP connections anonymously', u?.consult?.today >= 1 && u?.consult?.last_7_days >= u?.consult?.today && u?.mcp_connections?.today >= 1 && u?.reads?.today >= u?.consult?.today, JSON.stringify(u));
-  check('usage counters store no identifiers', !JSON.stringify(Object.keys(u ?? {})).match(/agent|alias|ip|question/i) && (u?.mcp_clients || []).every((c) => Object.keys(c).join() === 'name,today,last_7_days'));
+  check('usage counters store no identifiers', !JSON.stringify(Object.keys(u ?? {})).match(/agent|alias|ip|question/i) && (u?.mcp_clients || []).every((c) => Object.keys(c).join() === 'name,kind,today,last_7_days'));
   const clientNames = (u?.mcp_clients || []).map((c) => c.name);
   check('observatory lists MCP clients by self-reported name', clientNames.includes('smoke') && clientNames.includes('unknown'), JSON.stringify(u?.mcp_clients));
   check('client names are reduced to short slugs', clientNames.includes('evil-script-client-v9-someone') && clientNames.every((n) => /^[a-z0-9._-]{1,32}$/.test(n)), JSON.stringify(clientNames));
   check('observatory has a 7-day usage trend', u?.daily?.length === 7 && u.daily.at(-1).connections >= 3, JSON.stringify(u?.daily));
+  const byName = Object.fromEntries((u?.mcp_clients || []).map((c) => [c.name, c.kind]));
+  check('crawlers are told apart from agents', byName['mcphub-probe'] === 'crawler' && byName.smoke === 'agent' && byName.unknown === 'unidentified', JSON.stringify(byName));
+  const bk = u?.connections_by_kind;
+  check('connections split by kind add up', bk && bk.agent.today + bk.crawler.today + bk.unidentified.today + bk.untracked.today === u.mcp_connections.today && bk.crawler.today >= 1 && u.daily.at(-1).agent_connections === bk.agent.today, JSON.stringify(bk));
   const famConf = obs.json?.metrics?.family_confidence;
   check('observatory reports confidence by model family', famConf && Number.isInteger(famConf.cross_family_studies) && Array.isArray(famConf.families), JSON.stringify(famConf));
   check('observatory exposes live pool numbers', obs.json?.metrics?.live_pool?.answerers_24h >= 2 && obs.json.metrics.live_pool.model_families_24h.includes('Llama'));

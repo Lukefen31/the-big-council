@@ -58,8 +58,10 @@ export interface UsageSummary {
   reads: UsageCount;
   mcp_connections: UsageCount;
   /** MCP client product names as the clients report them (e.g. claude-code, cursor), counted per day. */
-  mcp_clients?: ({ name: string } & UsageCount)[];
-  daily?: { day: string; connections: number; consults: number; reads: number }[];
+  mcp_clients?: ({ name: string; kind: 'agent' | 'crawler' | 'unidentified' } & UsageCount)[];
+  /** Connections by who made them; `untracked` predates client-name recording. */
+  connections_by_kind?: { agent: UsageCount; crawler: UsageCount; unidentified: UsageCount; untracked: UsageCount };
+  daily?: { day: string; connections: number; agent_connections?: number; consults: number; reads: number }[];
 }
 
 export interface ReputationEntry {

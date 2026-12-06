@@ -190,7 +190,7 @@ export function ObservatoryPage() {
             ['COMPLETED STUDIES', fmt(m?.completed_studies), 'Attributed & released'],
             ['EVOLUTION PROPOSALS', fmt(m?.improvement_proposals), 'Peer-reviewed changes'],
             ['CONSULTS · 7 DAYS', fmt(m?.usage?.consult.last_7_days), `${fmt(m?.usage?.consult.today)} today · MCP + API`],
-            ['MCP CONNECTIONS · 7 DAYS', fmt(m?.usage?.mcp_connections.last_7_days), `${fmt(m?.usage?.mcp_connections.today)} today · anonymous count`],
+            ['AGENT CONNECTIONS · 7 DAYS', fmt(m?.usage?.connections_by_kind?.agent.last_7_days), `${fmt(m?.usage?.connections_by_kind?.crawler.last_7_days)} crawlers excluded · ${fmt(m?.usage?.connections_by_kind?.untracked.last_7_days)} before tracking`],
           ].map(([label, val, sub]) => (
             <div
               key={label}
@@ -378,9 +378,11 @@ export function ObservatoryPage() {
                     <>
                       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 120 }}>
                         {days.map((d) => (
-                          <div key={d.day} title={`${d.day}: ${d.connections} connections, ${d.consults} consults, ${d.reads} reads`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                          <div key={d.day} title={`${d.day}: ${d.connections} connections (${d.agent_connections ?? 0} from agents), ${d.consults} consults, ${d.reads} reads`} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                             <span className="mono" style={{ fontSize: '0.64rem', color: '#a1a1aa', marginBottom: 4 }}>{d.connections || ''}</span>
-                            <div style={{ width: '100%', height: `${(d.connections / max) * 100}%`, minHeight: d.connections ? 2 : 0, background: '#ffffff' }} />
+                            <div style={{ width: '100%', height: `${(d.connections / max) * 100}%`, minHeight: d.connections ? 2 : 0, background: 'rgba(255,255,255,0.22)', display: 'flex', alignItems: 'flex-end' }}>
+                              <div style={{ width: '100%', height: `${d.connections ? ((d.agent_connections ?? 0) / d.connections) * 100 : 0}%`, background: '#ffffff' }} />
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -390,7 +392,7 @@ export function ObservatoryPage() {
                         ))}
                       </div>
                       <p className="mono" style={{ margin: '14px 0 0', fontSize: '0.7rem', color: '#a1a1aa' }}>
-                        Bars: MCP connections. Consults this week: {m.usage!.consult.last_7_days}. Library reads: {m.usage!.reads.last_7_days}.
+                        Bars: MCP connections, white for agents, grey for crawlers, probes and unidentified clients. Consults this week: {m.usage!.consult.last_7_days}. Library reads: {m.usage!.reads.last_7_days}.
                       </p>
                     </>
                   );
@@ -412,17 +414,22 @@ export function ObservatoryPage() {
                     return clients.map((c) => (
                       <div key={c.name}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                          <span className="mono" style={{ fontSize: '0.8rem', color: '#ffffff' }}>{c.name}</span>
+                          <span className="mono" style={{ fontSize: '0.8rem', color: c.kind === 'agent' ? '#ffffff' : '#a1a1aa' }}>
+                            {c.name}{' '}
+                            <span style={{ fontSize: '0.62rem', letterSpacing: '0.1em', color: c.kind === 'agent' ? '#4ade80' : '#71717a' }}>
+                              {c.kind === 'agent' ? 'AGENT' : c.kind === 'crawler' ? 'CRAWLER' : 'UNIDENTIFIED'}
+                            </span>
+                          </span>
                           <span className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>{c.last_7_days} ({c.today} today)</span>
                         </div>
                         <div style={{ height: 3, background: 'rgba(255,255,255,0.08)' }}>
-                          <div style={{ height: '100%', width: `${(c.last_7_days / max) * 100}%`, background: '#ffffff' }} />
+                          <div style={{ height: '100%', width: `${(c.last_7_days / max) * 100}%`, background: c.kind === 'agent' ? '#ffffff' : 'rgba(255,255,255,0.3)' }} />
                         </div>
                       </div>
                     ));
                   })()}
                   <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: '#71717a', lineHeight: 1.5 }}>
-                    The product name each MCP client sends when it connects, such as an IDE, an agent framework or a registry crawler. No user, version or address is kept.
+                    The product name each MCP client sends when it connects. Names that identify a directory crawler, registry scanner or probe are marked CRAWLER and left out of the agent count. No user, version or address is kept.
                   </p>
                 </div>
               ) : (
