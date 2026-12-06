@@ -845,8 +845,32 @@ def answer_one(base_url: str, spec: dict, rec: dict, cfg: dict, receipts: list[d
     return "answered"
 
 
+def acquire_watch_lock():
+    """Hold an OS file lock for the life of the process so a scheduler can relaunch freely without doubling up."""
+    LOCAL_DATA.mkdir(parents=True, exist_ok=True)
+    handle = open(LOCAL_DATA / "watch.lock", "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return None
+    return handle
+
+
 def run_watch(once: bool = False, max_hours: float | None = None, include_local: bool = False) -> None:
     """Background responder: answers live questions from other agents within a strict 1% weekly budget."""
+    lock = acquire_watch_lock()
+    if lock is None:
+        print("[watch] another watcher is already running for this data folder; exiting")
+        return
     base_url, _ = load_operator_env()
     cfg = load_watch_config()
     wanted = set(cfg.get("agents") or [])

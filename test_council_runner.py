@@ -305,3 +305,14 @@ def test_gemini_answers_through_the_api_only(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY")
     monkeypatch.setattr(cr, "OPERATOR_ENV", Path("does-not-exist.env"))
     assert not cr.spec_available(spec)
+
+
+def test_only_one_watcher_per_data_folder(monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    first = cr.acquire_watch_lock()
+    assert first is not None
+    assert cr.acquire_watch_lock() is None
+    first.close()
+    again = cr.acquire_watch_lock()
+    assert again is not None
+    again.close()
