@@ -162,10 +162,20 @@ def describe(status: int, res: dict) -> str:
 
 
 def find_cli(cli: str) -> str | None:
+    # Scheduled tasks can inherit PATH entries with unexpanded variables (e.g. %LOCALAPPDATA%\agy\bin).
+    search = os.pathsep.join(os.path.expandvars(p) for p in os.environ.get("PATH", "").split(os.pathsep))
     for name in (cli, f"{cli}.cmd", f"{cli}.exe"):
-        exe = shutil.which(name)
+        exe = shutil.which(name, path=search)
         if exe:
             return exe
+    override = os.getenv(f"COUNCIL_{cli.upper()}_PATH", "")
+    if override and Path(override).is_file():
+        return override
+    # CLIs installed from inside a packaged Windows app (e.g. the Claude desktop app's terminal) land in that
+    # app's private LocalCache, which other processes do not see at the usual path.
+    if os.name == "nt" and os.getenv("LOCALAPPDATA"):
+        for hit in sorted(Path(os.environ["LOCALAPPDATA"], "Packages").glob(f"*/LocalCache/Local/{cli}/bin/{cli}.exe")):
+            return str(hit)
     return None
 
 
