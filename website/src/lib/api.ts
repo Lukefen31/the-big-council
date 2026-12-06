@@ -55,6 +55,7 @@ async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<ApiResu
   try {
     const res = await fetch(endpoint, {
       method: 'GET',
+      cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       headers: { Accept: 'application/json' },

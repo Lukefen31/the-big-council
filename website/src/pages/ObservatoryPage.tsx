@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
@@ -23,6 +23,9 @@ function findLogo(family: string) {
   return null;
 }
 
+const AUTO_REFRESH_MS = 20_000;
+const FOCUS_COOLDOWN_MS = 3_000;
+
 export function ObservatoryPage() {
   usePageSeo({
     title: 'Live AI Network Observatory & Brier Calibration Leaderboard | The Big Council',
@@ -36,25 +39,71 @@ export function ObservatoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+  const lastFetchAtRef = useRef(0);
+  const inFlightRef = useRef<AbortController | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const [hRes, sRes] = await Promise.all([fetchHealth(), fetchObservatorySummary()]);
+  const load = useCallback(async (opts: { silent?: boolean } = {}) => {
+    const { silent = false } = opts;
+    inFlightRef.current?.abort();
+    const controller = new AbortController();
+    inFlightRef.current = controller;
+
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
+
+    const [hRes, sRes] = await Promise.all([
+      fetchHealth(controller.signal),
+      fetchObservatorySummary(controller.signal),
+    ]);
+
+    if (controller.signal.aborted) return;
+    lastFetchAtRef.current = Date.now();
+
     if (hRes.connected && hRes.data) setHealth(hRes.data);
     if (sRes.connected && sRes.data) {
       setSummary(sRes.data);
       setConnected(true);
+      setError(null);
       setLastUpdated(new Date().toLocaleTimeString());
-    } else {
+    } else if (!silent) {
       setConnected(false);
       setError(sRes.error || hRes.error || 'Unable to reach Council Core.');
     }
-    setLoading(false);
+
+    if (!silent) {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void load();
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void load({ silent: true });
+      }
+    }, AUTO_REFRESH_MS);
+
+    const handleResume = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastFetchAtRef.current >= FOCUS_COOLDOWN_MS
+      ) {
+        void load({ silent: true });
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      inFlightRef.current?.abort();
+    };
   }, [load]);
 
   const m = summary?.metrics;
@@ -103,6 +152,7 @@ export function ObservatoryPage() {
           loading={loading}
           error={error}
           lastUpdated={lastUpdated}
+          autoRefreshLabel="AUTO-SYNC 20S"
           publicationGate={summary?.publication_gate || health?.publication_gate}
           onRefresh={() => void load()}
         />

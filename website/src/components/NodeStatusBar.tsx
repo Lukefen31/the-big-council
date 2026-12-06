@@ -8,6 +8,7 @@ interface NodeStatusBarProps {
   loading: boolean;
   error: string | null;
   lastUpdated: string | null;
+  autoRefreshLabel?: string;
   publicationGate?: PublicationGate | null;
   onRefresh: () => void;
 }
@@ -27,6 +28,7 @@ export function NodeStatusBar({
   loading,
   error,
   lastUpdated,
+  autoRefreshLabel,
   publicationGate,
   onRefresh,
 }: NodeStatusBarProps) {
@@ -92,6 +94,14 @@ export function NodeStatusBar({
               <span style={{ color: '#3f3f46' }}>|</span>
               <span className="mono" style={{ fontSize: '0.7rem', color: '#71717a' }}>
                 SYNCED {lastUpdated}
+              </span>
+            </>
+          )}
+          {autoRefreshLabel && (
+            <>
+              <span style={{ color: '#3f3f46' }}>|</span>
+              <span className="mono" style={{ fontSize: '0.7rem', color: '#a1a1aa' }}>
+                {autoRefreshLabel}
               </span>
             </>
           )}
