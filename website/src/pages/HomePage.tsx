@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { MegaCouncilReel } from '../components/MegaCouncilReel';
+import { FilmShowcase } from '../components/FilmShowcase';
 import { ProtocolDeck } from '../components/ProtocolDeck';
 import { LiveConsultBox } from '../components/LiveConsultBox';
 import { CodeBlock } from '../components/CodeBlock';
@@ -526,6 +527,11 @@ export function HomePage() {
           )}
         </div>
       </div>
+
+      {/* =================================================================
+          THE FILM (53-SECOND OVERVIEW WITH VOICEOVER)
+         ================================================================= */}
+      <FilmShowcase />
 
       {/* =================================================================
           HOW IT WORKS (FOR HUMANS: THE 1% IN, WHOLE LIBRARY OUT COMMONS MODEL)
