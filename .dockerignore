@@ -1,6 +1,10 @@
 **
 !Dockerfile
-!kingdom_api.py
+!requirements.txt
+!app.py
+!public_api.py
+!mcp_server.py
+!publication.py
 !deploy/
 !deploy/default.conf
 !website/
@@ -12,9 +16,4 @@
 !website/src/
 !website/src/**
 !website/public/
-!website/public/favicon.svg
-!website/public/llms.txt
-!website/public/robots.txt
-!website/public/third-party-notices.txt
-!website/public/.well-known/
-!website/public/.well-known/ai-kingdom.json
+!website/public/**
