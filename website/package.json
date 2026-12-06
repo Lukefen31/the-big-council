@@ -10,7 +10,8 @@
     "worker:types": "wrangler types ../worker/worker-configuration.d.ts --config ../wrangler.jsonc",
     "worker:check": "tsc -p ../worker/tsconfig.json",
     "test:worker": "node ../worker/test/run-local.mjs",
-    "smoke:live": "node ../worker/test/smoke.mjs"
+    "smoke:live": "node ../worker/test/smoke.mjs",
+    "logo": "node scripts/build-logo.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
