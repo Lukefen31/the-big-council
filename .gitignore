@@ -21,3 +21,6 @@ local-data/
 !.dev.vars.example
 !.env.example
 worker/worker-configuration.d.ts
+
+# Private internal docs (separate private repo, cloned here)
+internal/
