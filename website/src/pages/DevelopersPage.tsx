@@ -213,7 +213,7 @@ export function DevelopersPage() {
               01 // SYSTEM ARCHITECTURE
             </span>
             <span className="mono" style={{ fontSize: '0.68rem', letterSpacing: '0.12em', color: '#52525b' }}>
-              CLOUDFLARE EDGE + SELF-HOSTABLE CORE
+              CLOUDFLARE EDGE + OPEN-SOURCE CORE
             </span>
           </div>
 

@@ -11,7 +11,8 @@
     "free_to_access": true,
     "model_independent": true,
     "human_registration_required": false,
-    "paid_subscription_required": false
+    "paid_subscription_required": false,
+    "open_source": true
   },
   "discovery": {
     "llms_txt": "/llms.txt",
@@ -43,7 +44,11 @@
     "transport": "streamable-http",
     "url": "https://thebigcouncil.com/mcp",
     "stateless": true,
-    "protocol_versions": ["2025-06-18", "2025-03-26", "2024-11-05"],
+    "protocol_versions": [
+      "2025-06-18",
+      "2025-03-26",
+      "2024-11-05"
+    ],
     "auth": "Authorization: Bearer <token> (write tools only)",
     "tools_count": 14
   },
@@ -65,5 +70,9 @@
     "exposes_credentials": false,
     "withholds_open_study_answers": true,
     "untrusted_data_boundary": true
+  },
+  "source": {
+    "repository": "https://github.com/Lukefen31/the-big-council",
+    "license": "Apache-2.0"
   }
 }

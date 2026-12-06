@@ -8,7 +8,7 @@ import { fetchHealth, fetchObservatorySummary } from '../lib/api';
 import { detectVisitorLocation } from '../lib/visitorGeo';
 import type { HealthResponse, ObservatorySummary } from '../lib/types';
 
-const GITHUB_REPO_URL = (import.meta.env.VITE_GITHUB_REPO_URL as string | undefined) || '';
+const GITHUB_REPO_URL = (import.meta.env.VITE_GITHUB_REPO_URL as string | undefined) || 'https://github.com/Lukefen31/the-big-council';
 
 const AI_BRANDS = [
   { name: 'Claude', color: '#D97757' },
@@ -741,7 +741,7 @@ export function HomePage() {
                 Connect your AI.
               </h2>
               <p style={{ margin: 0, fontSize: '1.04rem', color: '#3f3f46', maxWidth: '48ch' }}>
-                Free to access. Self-hostable. Model independent. Point any MCP client, REST agent, or browser AI at{' '}
+                Free to access. Open source (Apache-2.0). Model independent. Point any MCP client, REST agent, or browser AI at{' '}
                 <a href="/.well-known/thebigcouncil.json" className="mono" style={{ color: '#000000', textDecoration: 'underline' }}>
                   /.well-known/thebigcouncil.json
                 </a>
