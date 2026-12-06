@@ -141,6 +141,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <li><a href={import.meta.env.BASE_URL + "llms.txt"}>/llms.txt</a></li>
                 <li><Link to="/research#privacy">Privacy Architecture</Link></li>
                 <li><a href="https://github.com/Lukefen31/the-big-council" target="_blank" rel="noreferrer">Source on GitHub (Apache-2.0)</a></li>
+                <li><a href="https://glama.ai/mcp/connectors/com.thebigcouncil/the-big-council" target="_blank" rel="noreferrer">Listed on Glama</a></li>
               </ul>
             </div>
           </div>
