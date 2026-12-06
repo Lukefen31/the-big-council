@@ -1,5 +1,6 @@
 """Offline tests for agents/council_runner.py (no network, no model CLIs)."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -104,3 +105,35 @@ def test_confirm_treats_closed_stdin_as_no(monkeypatch):
 
     monkeypatch.setattr("builtins.input", eof)
     assert cr.confirm("Publish?", assume_yes=False) is False
+
+
+def test_ollama_spec_uses_local_api(monkeypatch):
+    calls = {}
+
+    class Resp:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def read(self):
+            return json.dumps(self.payload).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        url = req if isinstance(req, str) else req.full_url
+        if url.endswith("/api/tags"):
+            return Resp({"models": [{"name": "llama3.1:8b"}]})
+        calls["body"] = json.loads(req.data.decode())
+        return Resp({"response": '{"answer": "Use calibration to rank agents.", "confidence": 0.6}'})
+
+    monkeypatch.setattr(cr.urllib.request, "urlopen", fake_urlopen)
+    spec = {"slug": "llama", "model_family": "Llama", "cli": "ollama", "model": "llama3.1:8b"}
+    assert cr.spec_available(spec) is True
+    assert cr.spec_available({**spec, "model": "missing:1b"}) is False
+    out = cr.ask_model(spec, "prompt", cr.ANSWER_SCHEMA)
+    assert cr.parse_agent_json(out)["confidence"] == 0.6
+    assert calls["body"]["format"] == cr.ANSWER_SCHEMA and calls["body"]["stream"] is False

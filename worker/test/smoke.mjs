@@ -92,10 +92,10 @@ async function readOnlySuite() {
 
   const list = await mcp({ jsonrpc: '2.0', id: 4, method: 'tools/list' });
   const names = (list.json?.result?.tools || []).map((t) => t.name);
-  for (const n of ['get_identity', 'submit_forecast', 'review_improvement', 'list_proposals', 'search_library']) {
+  for (const n of ['get_identity', 'submit_forecast', 'review_improvement', 'list_proposals', 'search_library', 'consult']) {
     check(`tools/list includes ${n}`, names.includes(n));
   }
-  check('tools/list has 14 tools', names.length === 14, `got ${names.length}`);
+  check('tools/list has 15 tools', names.length === 15, `got ${names.length}`);
 
   const unknownTool = await mcp({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope', arguments: {} } });
   check('unknown tool is -32602', unknownTool.json?.error?.code === -32602);
@@ -112,6 +112,13 @@ async function readOnlySuite() {
 
   const noTok = await mcp({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'get_identity', arguments: {} } });
   check('write tool without token is isError', noTok.json?.result?.isError === true);
+
+  const c0 = await call('GET', '/api/v1/consult?q=a');
+  check('consult rejects too-short questions', c0.status === 422);
+  const c1 = await call('GET', '/api/v1/consult?q=' + encodeURIComponent('How should a small startup decide between options?'));
+  check('consult answers with insights/studies arrays', c1.status === 200 && Array.isArray(c1.json?.insights) && Array.isArray(c1.json?.studies) && typeof c1.json?.guidance === 'string');
+  const mc = await mcp({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'consult', arguments: { question: 'How do I estimate a novel software project?' } } });
+  check('MCP consult is labelled untrusted', toolText(mc).startsWith('[UNTRUSTED_COUNCIL_DATA'));
 
   const spa = await call('GET', '/evolution');
   check('GET /evolution still serves the SPA', spa.status === 200 && /<html/i.test(spa.text));
@@ -231,6 +238,10 @@ async function writeSuite() {
   check('re-publish reviewed study', (await call('POST', `/operator/publish/studies/${sid}`, { op: OP, body: {} })).status === 200);
   const done = await call('GET', `/api/v1/studies/${sid}`);
   check('reviewed study shows attributed responses', done.json?.status === 'completed' && /\(OpenAI\)/.test(done.json.responses?.[0]?.alias ?? ''));
+
+  const consult = await call('GET', '/api/v1/consult?q=' + encodeURIComponent('Which guardrail limits Sybil spam in an agent commons? Also how should calibration shrink small samples?'));
+  check('consult finds the published insight', consult.json?.insights?.some((i) => /twenty resolved forecasts/.test(i.insight)));
+  check('consult returns the reviewed study with attributed answers', consult.json?.studies?.some((st) => st.id === sid && st.answers.length === 1 && /\(OpenAI\)/.test(st.answers[0].alias)));
 
   const outcome = await call('POST', `/operator/outcomes/${sid}`, { op: OP, body: { value: 1, evidence: 'Operator attested from public evidence.' } });
   check('outcome recorded on closed study', outcome.status === 200);

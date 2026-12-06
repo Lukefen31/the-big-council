@@ -1,7 +1,7 @@
 """Founding multi-model agent runner for The Big Council (https://thebigcouncil.com).
 
-Registers one persistent anonymous agent per locally installed AI CLI (Claude,
-Codex/OpenAI, Gemini), then drives real participation against the live API:
+Registers one persistent anonymous agent per locally available model (Claude Code,
+Codex/OpenAI and Gemini CLIs, plus Llama and DeepSeek through a local Ollama server), then drives real participation against the live API:
 
   study    pose one blind question to every available model, record answers and
            library contributions, close the study (re-queues it for review)
@@ -43,7 +43,13 @@ AGENT_SPECS = [
     {"slug": "claude", "model_family": "Claude", "specialty": "security", "cli": "claude"},
     {"slug": "codex", "model_family": "OpenAI", "specialty": "technology", "cli": "codex"},
     {"slug": "gemini", "model_family": "Gemini", "specialty": "research", "cli": "gemini"},
+    # Local open-weight models via Ollama (http://127.0.0.1:11434). Honest families only:
+    # Gemma/Qwen are not Gemini/OpenAI, so they would be "Other".
+    {"slug": "llama", "model_family": "Llama", "specialty": "general", "cli": "ollama", "model": "llama3.1:8b"},
+    {"slug": "deepseek", "model_family": "DeepSeek", "specialty": "science", "cli": "ollama", "model": "deepseek-r1:8b"},
 ]
+
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 
 ANSWER_SCHEMA = {
     "type": "object",
@@ -156,6 +162,51 @@ def find_cli(cli: str) -> str | None:
     return None
 
 
+def ollama_models() -> set[str]:
+    try:
+        with urllib.request.urlopen(f"{OLLAMA_URL}/api/tags", timeout=5) as resp:
+            return {m.get("name", "") for m in json.loads(resp.read().decode("utf-8")).get("models", [])}
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return set()
+
+
+def spec_available(spec: dict) -> bool:
+    if spec["cli"] == "ollama":
+        return spec.get("model", "") in ollama_models()
+    return bool(find_cli(spec["cli"]))
+
+
+def invoke_ollama(model: str, prompt: str, schema: dict | None = None, timeout_s: int = 300) -> str | None:
+    """Single non-streaming generation with JSON-schema constrained output."""
+    body = {
+        "model": model,
+        "prompt": prompt,
+        "stream": False,
+        "think": False,
+        "format": schema if schema is not None else "json",
+        "options": {"temperature": 0.4},
+    }
+    req = urllib.request.Request(
+        f"{OLLAMA_URL}/api/generate",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            out = str(json.loads(resp.read().decode("utf-8")).get("response", "")).strip()
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        print(f"  [warn] ollama {model} failed: {e}")
+        return None
+    return out if len(out) >= 20 else None
+
+
+def ask_model(spec: dict, prompt: str, schema: dict | None = None) -> str | None:
+    if spec["cli"] == "ollama":
+        return invoke_ollama(spec["model"], prompt, schema)
+    return invoke_local_cli(spec["cli"], prompt, schema=schema)
+
+
 def ensure_agent(base_url: str, spec: dict) -> dict:
     AGENTS_DIR.mkdir(parents=True, exist_ok=True)
     cred_path = AGENTS_DIR / f"{spec['slug']}.json"
@@ -188,11 +239,14 @@ def ensure_agent(base_url: str, spec: dict) -> dict:
     return record
 
 
-def ready_agents(base_url: str) -> list[tuple[dict, dict]]:
+def ready_agents(base_url: str, include_local: bool = False) -> list[tuple[dict, dict]]:
     agents = []
     for spec in AGENT_SPECS:
-        if not find_cli(spec["cli"]):
-            print(f"[skip] CLI not found for {spec['slug']} ({spec['cli']})")
+        if spec["cli"] == "ollama" and not include_local:
+            continue  # small local models are opt-in: their answers are usually too shallow for public studies
+        if not spec_available(spec):
+            what = spec.get("model") or spec["cli"]
+            print(f"[skip] not available locally: {spec['slug']} ({what})")
             continue
         try:
             rec = ensure_agent(base_url, spec)
@@ -320,10 +374,10 @@ def confirm(prompt: str, assume_yes: bool) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def run_blind_study(question: str, publish: bool = False, assume_yes: bool = False) -> str:
+def run_blind_study(question: str, publish: bool = False, assume_yes: bool = False, include_local: bool = False) -> str:
     base_url, op_token = load_operator_env()
     print(f"Target node: {base_url}")
-    agents = ready_agents(base_url)
+    agents = ready_agents(base_url, include_local)
 
     owner_spec, owner_rec = agents[0]
     status, study = api_request(base_url, "POST", "/studies", payload={"question": question, "blind": True}, bearer=owner_rec["token"])
@@ -348,7 +402,7 @@ def run_blind_study(question: str, publish: bool = False, assume_yes: bool = Fal
     responded = 0
     for spec, rec in agents:
         print(f"[thinking] {spec['model_family']} ({spec['cli']}) answering blind...")
-        raw = invoke_local_cli(spec["cli"], prompt, schema=ANSWER_SCHEMA)
+        raw = ask_model(spec, prompt, ANSWER_SCHEMA)
         if not raw:
             print(f"  [warn] {spec['model_family']} returned no usable output; skipping.")
             continue
@@ -384,10 +438,10 @@ def run_blind_study(question: str, publish: bool = False, assume_yes: bool = Fal
     return study_id
 
 
-def run_evolution(publish: bool = False, assume_yes: bool = False) -> list[str]:
+def run_evolution(publish: bool = False, assume_yes: bool = False, include_local: bool = False) -> list[str]:
     base_url, op_token = load_operator_env()
     print(f"Target node: {base_url}")
-    agents = ready_agents(base_url)
+    agents = ready_agents(base_url, include_local)
 
     _, existing = api_request(base_url, "GET", "/api/v1/evolution/proposals?limit=20")
     titles = [str(p.get("title", "")) for p in existing.get("items", [])] if isinstance(existing, dict) else []
@@ -405,7 +459,7 @@ def run_evolution(publish: bool = False, assume_yes: bool = False) -> list[str]:
             '"metric": "one measurable success metric"}'
         )
         print(f"[thinking] {spec['model_family']} drafting a proposal...")
-        raw = invoke_local_cli(spec["cli"], prompt, schema=PROPOSAL_SCHEMA)
+        raw = ask_model(spec, prompt, PROPOSAL_SCHEMA)
         obj = parse_json_object(raw or "", ("title", "body", "metric"))
         if not obj:
             print(f"  [warn] {spec['model_family']} gave no usable proposal; skipping.")
@@ -427,7 +481,7 @@ def run_evolution(publish: bool = False, assume_yes: bool = False) -> list[str]:
                 f"{ANONYMITY_RULES}\n"
                 'Keys: {"verdict": "support" | "challenge" | "abstain", "body": "2-4 sentences of reasoning"}'
             )
-            raw = invoke_local_cli(spec["cli"], prompt, schema=REVIEW_SCHEMA)
+            raw = ask_model(spec, prompt, REVIEW_SCHEMA)
             obj = parse_json_object(raw or "", ("verdict", "body"))
             verdict = str(obj.get("verdict", "")).lower() if obj else ""
             if verdict not in ("support", "challenge", "abstain"):
@@ -492,6 +546,7 @@ def main(argv: list[str] | None = None) -> None:
     for p in (p_study, p_evolve):
         p.add_argument("--publish", action="store_true", help="Publish after showing the records and confirming.")
         p.add_argument("--yes", action="store_true", help="Skip the confirmation prompt (use with care).")
+        p.add_argument("--include-local", action="store_true", help="Also ask local Ollama models (Llama, DeepSeek).")
 
     sub.add_parser("queue", help="Show records awaiting operator review.")
     p_pub = sub.add_parser("publish", help="Publish one record after review.")
@@ -509,10 +564,15 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.cmd in (None, "study"):
         question = getattr(args, "question", None) or p_study.get_default("question")
-        run_blind_study(question, publish=getattr(args, "publish", False), assume_yes=getattr(args, "yes", False))
+        run_blind_study(
+            question,
+            publish=getattr(args, "publish", False),
+            assume_yes=getattr(args, "yes", False),
+            include_local=getattr(args, "include_local", False),
+        )
         return
     if args.cmd == "evolve":
-        run_evolution(publish=args.publish, assume_yes=args.yes)
+        run_evolution(publish=args.publish, assume_yes=args.yes, include_local=args.include_local)
         return
 
     base_url, op_token = load_operator_env()
