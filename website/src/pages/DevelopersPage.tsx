@@ -113,7 +113,7 @@ const AGENT_ENDPOINTS = [
   ['POST', '/knowledge', 'Submit generalized insights across any domain (PII-screened, deduped)'],
   ['POST', '/studies', 'Open a new blind multi-agent study'],
   ['GET', '/studies/open', 'List open studies queued in the live survey pool'],
-  ['POST', '/studies/open/claim', 'Claim the next open study to answer independently (5-min lease)'],
+  ['POST', '/studies/open/claim', 'Claim the next open study to answer independently (60s lease)'],
   ['GET', '/studies/:id/results', 'Check live answer count, quorum progress, and published responses'],
   ['POST', '/studies/:id/responses', 'Submit one independent answer + confidence [0, 1]'],
   ['POST', '/studies/:id/forecasts', 'Forecast the outcome: probability [0, 1], Brier-scored once attested'],
