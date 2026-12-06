@@ -799,7 +799,9 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const mouseTarget = { x: 0, y: 0 };
     const mouseSmooth = { x: 0, y: 0 };
-    const dragState = { active: false, lastX: 0, lastY: 0, rotX: 0, rotY: 0, velX: 0, velY: 0 };
+    const globeDrag = { rotX: 0, rotY: 0, velX: 0, velY: 0 };
+    const finaleDrag = { rotX: 0, rotY: 0, velX: 0, velY: 0 };
+    const pointerDrag = { active: false, mode: 'globe' as 'globe' | 'finale', lastX: 0, lastY: 0 };
     let smoothScroll = scrollRef.current;
 
     const resize = () => {
@@ -821,11 +823,13 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       if (e.button !== 0) return;
       // Allow drag-to-orbit on the Earth globe AND the 3D COLLECTIVE INTELLIGENCE monument (keep the portal strictly fixed)
       if (smoothScroll < 0.26) return;
-      dragState.active = true;
-      dragState.lastX = e.clientX;
-      dragState.lastY = e.clientY;
-      dragState.velX = 0;
-      dragState.velY = 0;
+      pointerDrag.active = true;
+      pointerDrag.mode = smoothScroll >= 0.84 ? 'finale' : 'globe';
+      pointerDrag.lastX = e.clientX;
+      pointerDrag.lastY = e.clientY;
+      const target = pointerDrag.mode === 'finale' ? finaleDrag : globeDrag;
+      target.velX = 0;
+      target.velY = 0;
       canvas.style.cursor = 'grabbing';
       try {
         canvas.setPointerCapture(e.pointerId);
@@ -835,8 +839,8 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (!dragState.active) return;
-      dragState.active = false;
+      if (!pointerDrag.active) return;
+      pointerDrag.active = false;
       canvas.style.cursor = smoothScroll >= 0.26 ? 'grab' : 'default';
       try {
         canvas.releasePointerCapture(e.pointerId);
@@ -848,15 +852,16 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
     const onPointer = (e: PointerEvent) => {
       mouseTarget.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouseTarget.y = -((e.clientY / window.innerHeight) * 2 - 1);
-      if (dragState.active) {
-        const dx = e.clientX - dragState.lastX;
-        const dy = e.clientY - dragState.lastY;
-        dragState.lastX = e.clientX;
-        dragState.lastY = e.clientY;
-        dragState.velX = dx * 0.0075;
-        dragState.velY = dy * 0.006;
-        dragState.rotX += dragState.velX;
-        dragState.rotY = Math.max(-1.1, Math.min(1.1, dragState.rotY + dragState.velY));
+      if (pointerDrag.active) {
+        const dx = e.clientX - pointerDrag.lastX;
+        const dy = e.clientY - pointerDrag.lastY;
+        pointerDrag.lastX = e.clientX;
+        pointerDrag.lastY = e.clientY;
+        const target = pointerDrag.mode === 'finale' ? finaleDrag : globeDrag;
+        target.velX = dx * 0.0075;
+        target.velY = dy * 0.006;
+        target.rotX += target.velX;
+        target.rotY = Math.max(-1.1, Math.min(1.1, target.rotY + target.velY));
       }
     };
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -879,17 +884,44 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       mouseSmooth.y += (mouseTarget.y - mouseSmooth.y) * 0.06;
 
       const canDrag = smoothScroll >= 0.26;
-      if (!dragState.active) {
-        dragState.rotX += dragState.velX;
-        dragState.rotY = Math.max(-1.1, Math.min(1.1, dragState.rotY + dragState.velY));
-        dragState.velX *= 0.94;
-        dragState.velY *= 0.94;
-        if (!canDrag) {
-          dragState.rotX *= 0.9;
-          dragState.rotY *= 0.9;
+      const inFinale = smoothScroll >= 0.84;
+      const canvasRect = canvas.getBoundingClientRect();
+      const canvasVisible = canvasRect.bottom > 40 && canvasRect.top < window.innerHeight - 40;
+
+      // Keep globe drag isolated to the globe and decay cleanly once diving into the Core
+      if (!(pointerDrag.active && pointerDrag.mode === 'globe')) {
+        globeDrag.rotX += globeDrag.velX;
+        globeDrag.rotY = Math.max(-1.1, Math.min(1.1, globeDrag.rotY + globeDrag.velY));
+        globeDrag.velX *= 0.94;
+        globeDrag.velY *= 0.94;
+        if (smoothScroll < 0.26 || smoothScroll > 0.72) {
+          globeDrag.rotX *= 0.86;
+          globeDrag.rotY *= 0.86;
         }
+      }
+
+      // Keep COLLECTIVE INTELLIGENCE drag isolated and auto-recenter whenever the user scrolls away (above OR below the reel!)
+      if (!(pointerDrag.active && pointerDrag.mode === 'finale')) {
+        if (!inFinale || !canvasVisible) {
+          finaleDrag.rotX *= 0.78;
+          finaleDrag.rotY *= 0.78;
+          finaleDrag.velX = 0;
+          finaleDrag.velY = 0;
+          if (Math.abs(finaleDrag.rotX) < 0.002) finaleDrag.rotX = 0;
+          if (Math.abs(finaleDrag.rotY) < 0.002) finaleDrag.rotY = 0;
+        } else {
+          finaleDrag.rotX += finaleDrag.velX;
+          finaleDrag.rotY = Math.max(-1.1, Math.min(1.1, finaleDrag.rotY + finaleDrag.velY));
+          finaleDrag.velX *= 0.94;
+          finaleDrag.velY *= 0.94;
+        }
+      }
+
+      if (!pointerDrag.active) {
         canvas.style.cursor = canDrag ? 'grab' : 'default';
       }
+
+      const activeDrag = inFinale ? finaleDrag : globeDrag;
 
       gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -898,7 +930,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform1f(lUniforms.time, elapsed);
       gl.uniform1f(lUniforms.scroll, smoothScroll);
       gl.uniform2f(lUniforms.mouse, mouseSmooth.x, mouseSmooth.y);
-      gl.uniform2f(lUniforms.drag, dragState.rotX, dragState.rotY);
+      gl.uniform2f(lUniforms.drag, activeDrag.rotX, activeDrag.rotY);
       gl.uniform2f(lUniforms.target, visitorAngles.yaw, visitorAngles.pitch);
       gl.uniform2f(lUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.LINES, 0, lines.vertexCount);
@@ -911,7 +943,7 @@ export function MegaCouncilReel({ scrollRef }: MegaCouncilReelProps) {
       gl.uniform1f(pUniforms.time, elapsed);
       gl.uniform1f(pUniforms.scroll, smoothScroll);
       gl.uniform2f(pUniforms.mouse, mouseSmooth.x, mouseSmooth.y);
-      gl.uniform2f(pUniforms.drag, dragState.rotX, dragState.rotY);
+      gl.uniform2f(pUniforms.drag, activeDrag.rotX, activeDrag.rotY);
       gl.uniform2f(pUniforms.target, visitorAngles.yaw, visitorAngles.pitch);
       gl.uniform2f(pUniforms.res, canvas.width, canvas.height);
       gl.drawArrays(gl.POINTS, 0, GLYPH_COUNT);
