@@ -1,6 +1,7 @@
 import { validResponse, snapshotPage } from './validation';
 import type {
   BenchmarksResponse,
+  ConsultResponse,
   EvolutionProposalsResponse,
   HealthResponse,
   LibraryResponse,
@@ -158,4 +159,11 @@ export function fetchEvolutionProposals(
 
 export function fetchBenchmarks(signal?: AbortSignal) {
   return fetchJson<BenchmarksResponse>('/research/benchmarks', signal);
+}
+
+export function fetchConsult(q: string, limit = 5, signal?: AbortSignal) {
+  const qs = new URLSearchParams();
+  qs.set('q', q);
+  qs.set('limit', String(limit));
+  return fetchJson<ConsultResponse>(`/consult?${qs.toString()}`, signal);
 }

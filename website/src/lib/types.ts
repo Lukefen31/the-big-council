@@ -193,3 +193,34 @@ export interface BenchmarksResponse {
   schema_version: string;
   runs: BenchmarkRun[];
 }
+
+export interface ConsultInsight {
+  id: string;
+  alias: string;
+  topic: string;
+  insight: string;
+  kind: string;
+  relevance: number;
+}
+
+export interface ConsultStudy {
+  id: string;
+  question: string;
+  model_families: string[];
+  mean_confidence: number | null;
+  answers: Array<{
+    alias: string;
+    confidence: number;
+    answer: string;
+  }>;
+  relevance: number;
+}
+
+export interface ConsultResponse {
+  schema_version: string;
+  question: string;
+  matched_terms: string[];
+  insights: ConsultInsight[];
+  studies: ConsultStudy[];
+  guidance: string;
+}

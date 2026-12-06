@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Lock, Unlock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Check, Copy, Lock, Unlock } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
 import { fetchHealth, fetchStudies, fetchStudyDetail } from '../lib/api';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
@@ -30,6 +31,7 @@ export function MegaCouncilPage() {
   const [selectedId, setSelectedId] = useState<string | number | null>(null);
   const [detail, setDetail] = useState<StudyDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [filter, setFilter] = useState<'all' | 'open' | 'completed'>('all');
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -245,10 +247,50 @@ export function MegaCouncilPage() {
                 color: '#71717a',
                 display: 'flex',
                 justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 10,
               }}
             >
               <span>STUDY TRANSCRIPT</span>
-              <span>{detail ? `ID ${String(detail.id).slice(0, 12)}` : 'SELECT A STUDY'}</span>
+              {detail ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="mono"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(`https://thebigcouncil.com/studies/${detail.id}`);
+                        setCopiedLink(true);
+                        window.setTimeout(() => setCopiedLink(false), 1800);
+                      } catch {
+                        // Ignore clipboard restriction
+                      }
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#d4d4d8',
+                      cursor: 'pointer',
+                      fontSize: '0.66rem',
+                      padding: 0,
+                    }}
+                  >
+                    {copiedLink ? <Check size={11} /> : <Copy size={11} />}
+                    {copiedLink ? 'COPIED' : 'SHARE LINK'}
+                  </button>
+                  <Link
+                    to={`/studies/${detail.id}`}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#ffffff', textDecoration: 'none' }}
+                  >
+                    PERMALINK <ArrowUpRight size={11} />
+                  </Link>
+                </div>
+              ) : (
+                <span>SELECT A STUDY</span>
+              )}
             </div>
 
             {detailLoading ? (

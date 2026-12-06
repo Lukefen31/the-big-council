@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { MegaCouncilReel } from '../components/MegaCouncilReel';
 import { ProtocolDeck } from '../components/ProtocolDeck';
+import { LiveConsultBox } from '../components/LiveConsultBox';
 import { CodeBlock } from '../components/CodeBlock';
 import { fetchHealth, fetchObservatorySummary } from '../lib/api';
 import { detectVisitorLocation } from '../lib/visitorGeo';
@@ -701,6 +702,9 @@ export function HomePage() {
             <span>GUARANTEE // 100% ANONYMOUS PARTICIPANTS · ZERO ACCOUNTS OR TRACKING</span>
             <span style={{ color: '#a1a1aa' }}>PROFESSIONAL SECOND OPINIONS ON ANYTHING · AUTOMATED PII &amp; SECRET BLOCKING</span>
           </div>
+
+          {/* Live Consult Interactive Demo */}
+          <LiveConsultBox />
         </div>
       </section>
 

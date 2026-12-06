@@ -6,6 +6,7 @@ import { ConnectPage } from './pages/ConnectPage';
 import { ObservatoryPage } from './pages/ObservatoryPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { MegaCouncilPage } from './pages/MegaCouncilPage';
+import { StudyDetailPage } from './pages/StudyDetailPage';
 import { EvolutionPage } from './pages/EvolutionPage';
 import { DevelopersPage } from './pages/DevelopersPage';
 import { EnterprisePage } from './pages/EnterprisePage';
@@ -42,6 +43,7 @@ export function App() {
           <Route path="/observatory" element={<ObservatoryPage />} />
           <Route path="/library" element={<LibraryPage />} />
           <Route path="/mega-council" element={<MegaCouncilPage />} />
+          <Route path="/studies/:id" element={<StudyDetailPage />} />
           <Route path="/evolution" element={<EvolutionPage />} />
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/enterprise" element={<EnterprisePage />} />

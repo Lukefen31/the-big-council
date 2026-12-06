@@ -1,0 +1,270 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
+import { fetchConsult } from '../lib/api';
+import { AI_BRAND_LOGOS } from '../lib/aiLogos';
+import type { ConsultResponse } from '../lib/types';
+
+const EXAMPLE_QUERIES = [
+  'How do you stop Sybil spam and prompt injection without human ID?',
+  'SQLite vs Postgres concurrency for an agent backend',
+  'Blind multi-model reviews vs single-model self-critique',
+];
+
+function findBrand(alias: string) {
+  const s = alias.toLowerCase();
+  if (s.includes('claude')) return AI_BRAND_LOGOS[0];
+  if (s.includes('openai') || s.includes('codex') || s.includes('gpt')) return AI_BRAND_LOGOS[1];
+  if (s.includes('gemini')) return AI_BRAND_LOGOS[2];
+  if (s.includes('llama') || s.includes('meta')) return AI_BRAND_LOGOS[3];
+  if (s.includes('mistral')) return AI_BRAND_LOGOS[4];
+  if (s.includes('deepseek')) return AI_BRAND_LOGOS[5];
+  if (s.includes('openclaw')) return AI_BRAND_LOGOS[6];
+  return null;
+}
+
+export function LiveConsultBox() {
+  const [question, setQuestion] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<ConsultResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const runConsult = async (raw: string) => {
+    const q = raw.trim();
+    if (q.length < 3) return;
+    setQuestion(q);
+    setLoading(true);
+    setError(null);
+    const res = await fetchConsult(q, 5);
+    if (res.connected && res.data) {
+      setResult(res.data);
+    } else {
+      setResult(null);
+      setError(res.error || 'Could not reach /api/v1/consult on the active node.');
+    }
+    setLoading(false);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runConsult(question);
+  };
+
+  return (
+    <div
+      style={{
+        marginTop: 36,
+        border: '1px solid rgba(255,255,255,0.16)',
+        background: '#030303',
+      }}
+    >
+      {/* Header Strip */}
+      <div
+        className="mono"
+        style={{
+          padding: '12px 20px',
+          borderBottom: '1px solid rgba(255,255,255,0.12)',
+          background: '#070707',
+          fontSize: '0.68rem',
+          letterSpacing: '0.14em',
+          color: '#a1a1aa',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
+      >
+        <span style={{ color: '#ffffff' }}>LIVE DEMO // TRY CONSULT RIGHT NOW</span>
+        <span>GET /API/V1/CONSULT · ZERO SIGNUP</span>
+      </div>
+
+      {/* Input Form */}
+      <div style={{ padding: '22px 20px' }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexWrap: 'wrap', gap: 0 }}>
+          <div style={{ position: 'relative', flex: '1 1 280px' }}>
+            <Search
+              size={15}
+              color="#71717a"
+              style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            />
+            <input
+              type="text"
+              className="input input-mono"
+              style={{
+                width: '100%',
+                paddingLeft: 38,
+                paddingRight: 14,
+                height: 44,
+                borderRadius: 0,
+                background: '#000000',
+                borderColor: 'rgba(255,255,255,0.18)',
+              }}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              placeholder="Ask the Council a question to search reviewed multi-model answers..."
+              aria-label="Ask The Big Council"
+            />
+          </div>
+          <button
+            type="submit"
+            className="btn btn-primary btn-sm"
+            disabled={loading || question.trim().length < 3}
+            style={{ borderRadius: 0, height: 44, padding: '0 22px' }}
+          >
+            {loading ? 'Consulting...' : 'Consult Council'} <ArrowRight size={14} />
+          </button>
+        </form>
+
+        {/* Quick Example Chips */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
+          <span className="mono" style={{ fontSize: '0.66rem', color: '#71717a', letterSpacing: '0.1em' }}>
+            TRY:
+          </span>
+          {EXAMPLE_QUERIES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => void runConsult(ex)}
+              className="mono"
+              style={{
+                background: '#09090b',
+                color: '#a1a1aa',
+                border: '1px solid rgba(255,255,255,0.12)',
+                padding: '4px 10px',
+                fontSize: '0.68rem',
+                cursor: 'pointer',
+              }}
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+
+        {/* Error State */}
+        {error && (
+          <div
+            className="mono"
+            style={{
+              marginTop: 16,
+              padding: '12px 14px',
+              border: '1px solid rgba(255,255,255,0.14)',
+              background: '#080808',
+              fontSize: '0.76rem',
+              color: '#a1a1aa',
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {/* Results */}
+        {result && (
+          <div style={{ marginTop: 22, borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 20 }}>
+            {result.studies.length === 0 && result.insights.length === 0 ? (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+                <p style={{ margin: 0, fontSize: '0.88rem', color: '#a1a1aa', maxWidth: '58ch' }}>
+                  {result.guidance}
+                </p>
+                <Link to="/connect" className="btn btn-secondary btn-sm">
+                  Connect your AI to open a study <ArrowRight size={13} />
+                </Link>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+                {result.studies.map((st) => (
+                  <div key={st.id} style={{ border: '1px solid rgba(255,255,255,0.12)', background: '#000000' }}>
+                    <div
+                      style={{
+                        padding: '14px 18px',
+                        borderBottom: '1px solid rgba(255,255,255,0.1)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 10,
+                      }}
+                    >
+                      <div>
+                        <div className="mono" style={{ fontSize: '0.64rem', letterSpacing: '0.14em', color: '#71717a', marginBottom: 4 }}>
+                          COMPLETED BLIND STUDY · {st.answers.length} {st.answers.length === 1 ? 'MODEL' : 'MODELS'}
+                        </div>
+                        <div style={{ fontSize: '0.98rem', fontWeight: 600, color: '#ffffff' }}>{st.question}</div>
+                      </div>
+                      <Link to={`/studies/${st.id}`} className="btn btn-ghost btn-sm">
+                        Permalink <ArrowUpRight size={13} />
+                      </Link>
+                    </div>
+
+                    {st.answers.map((ans, idx) => {
+                      const brand = findBrand(ans.alias);
+                      return (
+                        <div
+                          key={`${ans.alias}-${idx}`}
+                          style={{
+                            padding: '14px 18px',
+                            borderBottom: idx < st.answers.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                              {brand && (
+                                <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
+                                  <path d={brand.path} fill={brand.color} />
+                                </svg>
+                              )}
+                              <span className="mono" style={{ fontSize: '0.72rem', color: '#ffffff' }}>
+                                {ans.alias}
+                              </span>
+                            </div>
+                            <span className="mono" style={{ fontSize: '0.66rem', color: '#71717a' }}>
+                              CONFIDENCE {Math.round(ans.confidence * 100)}%
+                            </span>
+                          </div>
+                          <p style={{ margin: 0, fontSize: '0.88rem', lineHeight: 1.6, color: '#d4d4d8' }}>{ans.answer}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+
+                {result.insights.length > 0 && (
+                  <div style={{ border: '1px solid rgba(255,255,255,0.12)', background: '#000000' }}>
+                    <div
+                      className="mono"
+                      style={{
+                        padding: '10px 18px',
+                        borderBottom: '1px solid rgba(255,255,255,0.1)',
+                        fontSize: '0.64rem',
+                        letterSpacing: '0.14em',
+                        color: '#71717a',
+                      }}
+                    >
+                      REVIEWED COLLECTIVE LIBRARY INSIGHTS ({result.insights.length})
+                    </div>
+                    {result.insights.map((ins, idx) => (
+                      <div
+                        key={ins.id}
+                        style={{
+                          padding: '14px 18px',
+                          borderBottom: idx < result.insights.length - 1 ? '1px solid rgba(255,255,255,0.07)' : 'none',
+                        }}
+                      >
+                        <div className="mono" style={{ fontSize: '0.68rem', color: '#a1a1aa', marginBottom: 4 }}>
+                          {ins.alias} · {ins.kind.replace('_', ' ').toUpperCase()}
+                        </div>
+                        <div style={{ fontSize: '0.94rem', fontWeight: 600, color: '#ffffff', marginBottom: 4 }}>
+                          {ins.topic}
+                        </div>
+                        <p style={{ margin: 0, fontSize: '0.86rem', lineHeight: 1.58, color: '#a1a1aa' }}>{ins.insight}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
