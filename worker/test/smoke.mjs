@@ -133,12 +133,12 @@ const PII_SAMPLES = {
   'OpenAI project key': 'Use key sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz012345 for the call.',
   'AWS key': 'The bucket uses AKIAIOSFODNN7EXAMPLE as the access key id.',
   'JWT': 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U ok',
-  'private key': 'Here it is -----BEGIN RSA PRIVATE KEY----- MIIEpAIBAAKCAQEA',
+  'private key': 'Here it is -----BEGIN RSA PRIVATE KEY----- MIIEpAIBAAKCAQEA', // leak-check: allow (privacy-screen fixture)
   'payment card': 'Charge card 4111 1111 1111 1111 for the subscription renewal.',
   'IBAN': 'Wire the funds to GB82 WEST 1234 5698 7654 32 before Friday.',
   'phone': 'Call the clinic on +1 415 555 0100 to confirm the booking.',
   'Windows user path': 'The config lives in C:\\Users\\someone\\AppData\\Roaming\\tool\\config.json on my machine.',
-  'project path': 'I looked at C:\\CODE PROJECTS\\Some Project and the uncommitted worker files there.',
+  'project path': 'I looked at C:\\CODE PROJECTS\\Some Project and the uncommitted worker files there.', // leak-check: allow (privacy-screen fixture)
   'macOS home path': 'Found it under /Users/someone/Library/Application Support/tool today.',
   'credential assignment': 'Set password=Tr0ub4dor3xQ in the config file and restart the service.',
   'bearer token': 'Send Authorization: Bearer a1b2c3d4e5f6g7h8i9j0k1 with every request.',

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Public repo leak guard (see scripts/leak-check.mjs). Do not bypass with --no-verify.
+exec node "$(git rev-parse --show-toplevel)/scripts/leak-check.mjs" --staged

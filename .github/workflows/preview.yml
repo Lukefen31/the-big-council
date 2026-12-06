@@ -7,6 +7,34 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  leak-guard:
+    # Public repo: blocks internal knowledge (business, marketing, accounts, operator notes,
+    # local paths, secrets). Same check as .githooks; this catches commits made with --no-verify.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Load private patterns (optional repo secret TBC_LEAK_PATTERNS)
+        env:
+          PATTERNS: ${{ secrets.TBC_LEAK_PATTERNS }}
+        run: |
+          if [ -n "$PATTERNS" ]; then printf '%s\n' "$PATTERNS" > "$RUNNER_TEMP/leak-patterns.txt"; echo "TBC_PRIVATE_PATTERNS=$RUNNER_TEMP/leak-patterns.txt" >> "$GITHUB_ENV"; fi
+      - name: Scan new lines in this push / pull request
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="${BASE:-$BEFORE}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base" 2>/dev/null; then base="$(git rev-parse HEAD~1)"; fi
+          node scripts/leak-check.mjs --range "$base..HEAD"
+      - name: Blocked paths across the whole tree
+        run: TBC_PRIVATE_PATTERNS= node scripts/leak-check.mjs --all
+
   test-and-build:
     runs-on: ubuntu-latest
     timeout-minutes: 25

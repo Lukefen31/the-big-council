@@ -24,4 +24,10 @@ worker/worker-configuration.d.ts
 
 # Private internal docs (separate private repo, cloned here)
 internal/
+# Internal ops files live in the private repo (internal/ops/), never here
+DEVLOG.md
+AGENT-SYNC.md
+ops/
+marketing/
+promo/
 ci-data/
