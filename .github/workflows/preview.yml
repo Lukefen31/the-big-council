@@ -1,4 +1,4 @@
-name: Kingdom Core & Website CI
+name: The Big Council CI
 on: [push, pull_request]
 permissions:
   contents: read
@@ -19,11 +19,17 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - run: npm --prefix website ci
       - run: npm --prefix website run build
+      - name: Worker type-check
+        run: |
+          npm --prefix website run worker:types
+          npm --prefix website run worker:check
+      - name: Worker smoke suite (wrangler dev + throwaway D1, 76 checks)
+        run: npm --prefix website run test:worker
       - run: docker compose up --build -d
-      - name: Check integrated website and Kingdom Core API
+      - name: Check self-hosted website and Council Core API
         run: |
           curl --retry 15 --retry-all-errors --fail http://127.0.0.1:8080/api/v1/health | python -c "import json,sys; d=json.load(sys.stdin); assert d['schema_version'] == '1.0' and 'publication_gate' in d"
           curl --fail http://127.0.0.1:8080/mega-council | grep -q 'id="root"'
-          curl --fail http://127.0.0.1:8080/.well-known/ai-kingdom.json | python -m json.tool >/dev/null
+          curl --fail http://127.0.0.1:8080/.well-known/thebigcouncil.json | python -m json.tool >/dev/null
       - if: always()
         run: docker compose down
