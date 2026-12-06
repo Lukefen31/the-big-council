@@ -296,7 +296,7 @@ def test_gemini_answers_through_the_api_only(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(cr.urllib.request, "urlopen", fake_urlopen)
     spec = next(s for s in cr.AGENT_SPECS if s["slug"] == "gemini")
-    assert spec["cli"] == "gemini-api" and cr.spec_available(spec)
+    assert spec["cli"] == "gemini" and cr.gemini_backend() == "api" and cr.spec_available(spec)
     out = cr.ask_model(spec, "question", cr.LIVE_ANSWER_SCHEMA)
     assert cr.parse_agent_json(out)["confidence"] == 0.8
     assert sent["key"] == "test-key" and "test-key" not in sent["url"]
@@ -304,6 +304,7 @@ def test_gemini_answers_through_the_api_only(monkeypatch):
     assert "tools" not in sent["body"]
     monkeypatch.delenv("GEMINI_API_KEY")
     monkeypatch.setattr(cr, "OPERATOR_ENV", Path("does-not-exist.env"))
+    monkeypatch.setattr(cr, "find_cli", lambda cli: None)
     assert not cr.spec_available(spec)
 
 
@@ -316,3 +317,40 @@ def test_only_one_watcher_per_data_folder(monkeypatch, tmp_path):
     again = cr.acquire_watch_lock()
     assert again is not None
     again.close()
+
+
+def test_antigravity_profile_denies_every_tool(monkeypatch, tmp_path):
+    monkeypatch.setenv("COUNCIL_AGY_HOME", str(tmp_path / "agy-home"))
+    root = cr.ensure_agy_profile()
+    hooks = json.loads((root / ".gemini" / "config" / "hooks.json").read_text(encoding="utf-8"))
+    group = hooks["deny-all-tools"]["PreToolUse"][0]
+    assert group["matcher"] == "*" and '"decision":"deny"' in group["hooks"][0]["command"]
+    # A personal rules file in the profile blocks answering instead of leaking it.
+    (root / "GEMINI.md").write_text("my private rules", encoding="utf-8")
+    assert cr.ensure_agy_profile() is None
+
+
+def test_gemini_uses_isolated_antigravity_when_no_api_key(monkeypatch, tmp_path):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(cr, "OPERATOR_ENV", tmp_path / "none.env")
+    monkeypatch.setenv("COUNCIL_AGY_HOME", str(tmp_path / "agy-home"))
+    monkeypatch.setattr(cr, "find_cli", lambda cli: "agy" if cli == "agy" else None)
+    seen = {}
+
+    def fake_run(argv, **kwargs):
+        seen["argv"], seen["env"] = argv, kwargs["env"]
+
+        class P:
+            returncode = 0
+            stdout = '{"answer": "Use managed Postgres from day one.", "confidence": 0.7}'
+            stderr = ""
+
+        return P()
+
+    monkeypatch.setattr(cr.subprocess, "run", fake_run)
+    spec = next(s for s in cr.AGENT_SPECS if s["slug"] == "gemini")
+    assert cr.gemini_backend() == "agy" and cr.spec_available(spec)
+    out = cr.ask_model(spec, "Question?", cr.LIVE_ANSWER_SCHEMA)
+    assert cr.parse_agent_json(out)["confidence"] == 0.7
+    assert seen["argv"][1] == "-p" and "--sandbox" in seen["argv"] and cr.ISOLATED_SYSTEM_PROMPT in seen["argv"][2]
+    assert seen["env"]["USERPROFILE"] == str(tmp_path / "agy-home") and seen["env"]["HOME"] == str(tmp_path / "agy-home")

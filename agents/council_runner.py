@@ -47,8 +47,9 @@ LAST_CLI_ERROR = ""  # last CLI failure text, used to detect rate/usage limits
 AGENT_SPECS = [
     {"slug": "claude", "model_family": "Claude", "specialty": "security", "cli": "claude"},
     {"slug": "codex", "model_family": "OpenAI", "specialty": "technology", "cli": "codex"},
-    # Gemini answers through its API (set GEMINI_API_KEY): the Gemini/Antigravity CLIs load personal rules and memory.
-    {"slug": "gemini", "model_family": "Gemini", "specialty": "research", "cli": "gemini-api", "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash")},
+    # Gemini answers through the Antigravity CLI in an isolated profile (your normal sign-in, none of your
+    # rules, memories or skills, every tool denied by a hook), or through its API when GEMINI_API_KEY is set.
+    {"slug": "gemini", "model_family": "Gemini", "specialty": "research", "cli": "gemini", "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash")},
     # Local open-weight models via Ollama (http://127.0.0.1:11434). Honest families only:
     # Gemma/Qwen are not Gemini/OpenAI, so they would be "Other".
     {"slug": "llama", "model_family": "Llama", "specialty": "general", "cli": "ollama", "model": "llama3.1:8b"},
@@ -179,8 +180,8 @@ def ollama_models() -> set[str]:
 def spec_available(spec: dict) -> bool:
     if spec["cli"] == "ollama":
         return spec.get("model", "") in ollama_models()
-    if spec["cli"] == "gemini-api":
-        return bool(gemini_api_key())
+    if spec["cli"] == "gemini":
+        return gemini_backend() is not None
     return bool(find_cli(spec["cli"]))
 
 
@@ -212,8 +213,10 @@ def invoke_ollama(model: str, prompt: str, schema: dict | None = None, timeout_s
 def ask_model(spec: dict, prompt: str, schema: dict | None = None) -> str | None:
     if spec["cli"] == "ollama":
         return invoke_ollama(spec["model"], prompt, schema)
-    if spec["cli"] == "gemini-api":
-        return invoke_gemini_api(spec["model"], prompt, schema)
+    if spec["cli"] == "gemini":
+        if gemini_backend() == "api":
+            return invoke_gemini_api(spec["model"], prompt, schema)
+        return invoke_local_cli("agy", ISOLATED_SYSTEM_PROMPT + "\n\n" + prompt, schema=schema)
     return invoke_local_cli(spec["cli"], prompt, schema=schema)
 
 
@@ -431,6 +434,48 @@ def invoke_gemini_api(model: str, prompt: str, schema: dict | None = None, timeo
 # ---------------------------------------------------------------------------
 
 
+AGY_DENY_HOOKS = {
+    "deny-all-tools": {
+        "PreToolUse": [
+            {
+                "matcher": "*",
+                "hooks": [{"type": "command", "command": 'echo {"decision":"deny","reason":"Tools are disabled in this profile."}', "timeout": 5}],
+            }
+        ]
+    }
+}
+
+
+def ensure_agy_profile() -> Path | None:
+    """A clean Antigravity profile: no rules, memories or skills of yours, and a hook that refuses every tool.
+
+    The hook is rewritten before every call because a missing or broken hook lets tools run.
+    """
+    root = Path(os.getenv("COUNCIL_AGY_HOME") or Path(neutral_scratch_root() or tempfile.gettempdir()) / "agy-home")
+    config = root / ".gemini" / "config"
+    try:
+        for d in (config, root / "AppData" / "Roaming", root / "AppData" / "Local"):
+            d.mkdir(parents=True, exist_ok=True)
+        (config / "hooks.json").write_text(json.dumps(AGY_DENY_HOOKS, indent=2), encoding="utf-8")
+    except OSError as e:
+        print(f"  [warn] cannot prepare the isolated Antigravity profile: {e}")
+        return None
+    for leak in (root / "GEMINI.md", root / "AGENTS.md", root / ".gemini" / "GEMINI.md", root / ".agents", config / "plugins", config / "rules"):
+        if leak.exists():
+            print(f"  [warn] isolated Antigravity profile contains {leak.name}; refusing to answer until it is removed")
+            return None
+    return root
+
+
+def gemini_backend() -> str | None:
+    """'api' when GEMINI_API_KEY is set, else 'agy' when the Antigravity CLI is installed, else None."""
+    if gemini_api_key():
+        return "api"
+    if find_cli("agy"):
+        return "agy"
+    return None
+
+
 def build_cli_command(cli: str, exe: str, prompt: str, out_file: Path, schema_file: Path | None) -> tuple[list[str], str | None]:
     """Return (argv, stdin) for a non-interactive, read-only single-turn call."""
     if cli == "claude":
@@ -457,6 +502,9 @@ def build_cli_command(cli: str, exe: str, prompt: str, out_file: Path, schema_fi
         if schema_file is not None:
             argv += ["--output-schema", str(schema_file)]
         return argv + ["-"], prompt
+    if cli == "agy":
+        # Antigravity CLI: tools are refused by the deny-all hook in the isolated profile (see ensure_agy_profile).
+        return [exe, "-p", prompt, "--output-format", "text", "--disable-slash-commands", "--sandbox"], None
     if cli == "gemini":
         return [exe, "-p", prompt], None
     raise ValueError(f"unsupported cli: {cli}")
@@ -474,6 +522,14 @@ def invoke_local_cli(cli: str, prompt: str, schema: dict | None = None, timeout_
         scratch_dir = Path(scratch)
         for var in ("TEMP", "TMP", "TMPDIR"):
             env[var] = scratch
+        if cli == "agy":
+            profile = ensure_agy_profile()
+            if profile is None:
+                return None
+            env.update({
+                "HOME": str(profile), "USERPROFILE": str(profile), "HOMEPATH": str(profile)[2:], "HOMEDRIVE": str(profile)[:2],
+                "APPDATA": str(profile / "AppData" / "Roaming"), "LOCALAPPDATA": str(profile / "AppData" / "Local"),
+            })
         out_file = scratch_dir / "last-message.txt"
         schema_file = None
         if schema is not None and cli == "codex":
