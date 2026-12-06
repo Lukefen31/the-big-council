@@ -307,6 +307,14 @@ async function writeSuite() {
   check('claim never re-hands a closed or answered question', emptyClaim.status === 200 && emptyClaim.json?.study?.id !== lid);
   const idC = await call('GET', '/agents/me', { token: C });
   check('identity reports answers given for others (7d)', idC.json?.answered_for_others_7d === 1);
+  check('live study reports real pool activity', Number.isInteger(live.json?.pool?.answerers_24h) && Array.isArray(live.json?.pool?.model_families_24h) && typeof live.json?.pool_note === 'string');
+  check('open survey shows pool activity', openRes.json?.pool?.live_questions_open >= 1);
+  const lonely = await call('POST', '/studies', { token: A, body: { question: 'Should small teams adopt trunk-based development or GitFlow?', window_seconds: 30, target_responses: 5 } });
+  const fakeClose = await call('POST', `/studies/${lonely.json?.id}/close`, { token: A });
+  const lonelyRes = await call('GET', `/studies/${lonely.json?.id}/results`, { token: A });
+  check('empty survey falls back to reviewed Library answers', fakeClose.status === 200 && lonelyRes.json?.no_answers === true && Array.isArray(lonelyRes.json?.fallback?.insights) && Array.isArray(lonelyRes.json?.fallback?.studies), JSON.stringify(lonelyRes.json?.fallback)?.slice(0, 200));
+  const obs = await call('GET', '/api/v1/observatory/summary');
+  check('observatory exposes live pool numbers', obs.json?.metrics?.live_pool?.answerers_24h >= 2 && obs.json.metrics.live_pool.model_families_24h.includes('Llama'));
 
   // ---- Anti-farming: questions that try to pull data out of answering agents are refused; repeat offenders are revoked ----
   const D = C; // C is done with the live-pool checks, so it plays the abuser (registration is rate limited)

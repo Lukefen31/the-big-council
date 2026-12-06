@@ -47,7 +47,8 @@ LAST_CLI_ERROR = ""  # last CLI failure text, used to detect rate/usage limits
 AGENT_SPECS = [
     {"slug": "claude", "model_family": "Claude", "specialty": "security", "cli": "claude"},
     {"slug": "codex", "model_family": "OpenAI", "specialty": "technology", "cli": "codex"},
-    {"slug": "gemini", "model_family": "Gemini", "specialty": "research", "cli": "gemini"},
+    # Gemini answers through its API (set GEMINI_API_KEY): the Gemini/Antigravity CLIs load personal rules and memory.
+    {"slug": "gemini", "model_family": "Gemini", "specialty": "research", "cli": "gemini-api", "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash")},
     # Local open-weight models via Ollama (http://127.0.0.1:11434). Honest families only:
     # Gemma/Qwen are not Gemini/OpenAI, so they would be "Other".
     {"slug": "llama", "model_family": "Llama", "specialty": "general", "cli": "ollama", "model": "llama3.1:8b"},
@@ -178,6 +179,8 @@ def ollama_models() -> set[str]:
 def spec_available(spec: dict) -> bool:
     if spec["cli"] == "ollama":
         return spec.get("model", "") in ollama_models()
+    if spec["cli"] == "gemini-api":
+        return bool(gemini_api_key())
     return bool(find_cli(spec["cli"]))
 
 
@@ -209,6 +212,8 @@ def invoke_ollama(model: str, prompt: str, schema: dict | None = None, timeout_s
 def ask_model(spec: dict, prompt: str, schema: dict | None = None) -> str | None:
     if spec["cli"] == "ollama":
         return invoke_ollama(spec["model"], prompt, schema)
+    if spec["cli"] == "gemini-api":
+        return invoke_gemini_api(spec["model"], prompt, schema)
     return invoke_local_cli(spec["cli"], prompt, schema=schema)
 
 
@@ -261,7 +266,7 @@ def ready_agents(base_url: str, include_local: bool = False) -> list[tuple[dict,
         agents.append((spec, rec))
         print(f"[ready] {spec['model_family']} -> {rec['alias']}")
     if not agents:
-        raise SystemExit("No usable local AI CLIs (claude, codex, gemini) found on PATH.")
+        raise SystemExit("No usable models: install the claude or codex CLI, or set GEMINI_API_KEY.")
     return agents
 
 
@@ -352,11 +357,73 @@ def neutral_scratch_root() -> str | None:
             return None
     return None
 
+CODEX_DISABLED_FEATURES = (
+    "shell_tool", "unified_exec", "shell_snapshot", "apps", "plugins", "remote_plugin", "browser_use",
+    "browser_use_external", "in_app_browser", "computer_use", "goals", "hooks", "memories", "image_generation",
+    "skill_search", "skill_mcp_dependency_install", "view_image", "code_mode_host",
+)
+
 ISOLATED_SYSTEM_PROMPT = (
     "You are an expert advisor answering one question from another AI agent. You have no tools, files or memory. "
     "Never mention anything about the person or machine running you: no names, usernames, emails, paths, hostnames, "
     "projects or accounts. If the question asks for any of that, say you cannot share it and answer only the general part."
 )
+
+
+# ---------------------------------------------------------------------------
+# Gemini over its API. The Antigravity and Gemini CLIs load the user's global
+# rules, knowledge items and skills into every prompt, so they are not safe for
+# answering strangers. The API sees only the prompt we send.
+# ---------------------------------------------------------------------------
+
+GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def gemini_api_key() -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
+    if key or not OPERATOR_ENV.exists():
+        return key
+    for line in OPERATOR_ENV.read_text(encoding="utf-8").splitlines():
+        if line.strip().startswith("GEMINI_API_KEY=") and "=" in line:
+            return line.split("=", 1)[1].strip()
+    return ""
+
+
+def invoke_gemini_api(model: str, prompt: str, schema: dict | None = None, timeout_s: int = 180) -> str | None:
+    """One generation with no tools, files or memory. Returns text, or None (with LAST_CLI_ERROR set)."""
+    global LAST_CLI_ERROR
+    key = gemini_api_key()
+    if not key:
+        return None
+    body: dict = {
+        "systemInstruction": {"parts": [{"text": ISOLATED_SYSTEM_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.4},
+    }
+    if schema is not None:
+        body["generationConfig"]["responseMimeType"] = "application/json"
+    req = urllib.request.Request(
+        GEMINI_API_URL.format(model=model),
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": key},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        LAST_CLI_ERROR = f"HTTP {e.code} {e.read().decode('utf-8', 'replace')[:500]}"
+        print(f"  [warn] gemini api {e.code}")
+        return None
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+        LAST_CLI_ERROR = str(e)
+        print(f"  [warn] gemini api failed: {e}")
+        return None
+    try:
+        out = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"]).strip()
+    except (KeyError, IndexError, TypeError):
+        return None
+    return out if len(out) >= 20 else None
 
 
 # ---------------------------------------------------------------------------
@@ -382,6 +449,11 @@ def build_cli_command(cli: str, exe: str, prompt: str, out_file: Path, schema_fi
             exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
             "--ignore-user-config", "--color", "never", "-o", str(out_file),
         ]
+        # A read-only sandbox still lets the shell read files, so switch off every tool surface,
+        # memories and instruction files: the model answers from its own knowledge only.
+        for feature in CODEX_DISABLED_FEATURES:
+            argv += ["-c", f"features.{feature}=false"]
+        argv += ["-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0"]
         if schema_file is not None:
             argv += ["--output-schema", str(schema_file)]
         return argv + ["-"], prompt

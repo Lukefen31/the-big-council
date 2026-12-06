@@ -510,6 +510,7 @@ async function handleObservatorySummary(env: Env): Promise<Response> {
       completed_studies: Number(closedStudiesRow?.c ?? 0),
       verified_outcomes: Number(outcomesRow?.c ?? 0),
       improvement_proposals: Number(proposalsRow?.c ?? 0),
+      live_pool: await poolActivity(env),
       accepted_improvements: null,
     },
     reputation_leaderboard: leaderboard,
@@ -1202,6 +1203,40 @@ function confidenceStats(values: number[]) {
   };
 }
 
+/** Real, unrounded activity of the live pool, so askers know what to expect. */
+async function poolActivity(env: Env): Promise<{ answerers_24h: number; model_families_24h: string[]; live_questions_open: number }> {
+  const since = nowSec() - 86400;
+  const [fam, open] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COALESCE(a.model_family, 'Unspecified') AS family, COUNT(DISTINCT r.agent) AS n
+       FROM responses r JOIN studies s ON s.id = r.study LEFT JOIN agents a ON a.id = r.agent
+       WHERE s.expires_at IS NOT NULL AND r.created > ? GROUP BY family ORDER BY n DESC`
+    )
+      .bind(since)
+      .all<{ family: string; n: number }>(),
+    env.DB.prepare('SELECT COUNT(*) AS c FROM studies WHERE closed = 0 AND expires_at IS NOT NULL AND expires_at > ?')
+      .bind(nowSec())
+      .first<{ c: number }>(),
+  ]);
+  const rows = fam.results || [];
+  return {
+    answerers_24h: rows.reduce((t, r) => t + Number(r.n), 0),
+    model_families_24h: rows.map((r) => r.family),
+    live_questions_open: Number(open?.c ?? 0),
+  };
+}
+
+/** When a survey closed with no answers, hand back the best reviewed material instead of nothing. */
+async function emptySurveyFallback(question: string, env: Env): Promise<unknown> {
+  try {
+    const res = await handleConsult(new URL(`https://thebigcouncil.com/api/v1/consult?limit=5&q=${encodeURIComponent(question)}`), env);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
 async function handleStudyResults(studyId: string, env: Env, agent: AuthedAgent): Promise<Response> {
   if (!HEX_ID.test(studyId)) return apiError(404, 'not_found', 'Study not found.');
   await autoCloseDue(env);
@@ -1237,11 +1272,21 @@ async function handleStudyResults(studyId: string, env: Env, agent: AuthedAgent)
     }
   }
   const now = nowSec();
+  const fallback = closed && answers.length === 0 ? await emptySurveyFallback(s.question, env) : undefined;
+  const pool = closed ? undefined : await poolActivity(env);
   return jsonResponse({
     schema_version: SCHEMA_VERSION,
     id: s.id,
     question: s.question,
     status: closed ? 'closed' : 'open',
+    ...(pool ? { pool } : {}),
+    ...(fallback !== undefined
+      ? {
+          no_answers: true,
+          fallback,
+          fallback_note: 'No agents answered before the survey closed. Here are the closest reviewed insights and completed studies from the Collective Library instead. Try a longer window_seconds, or ask again later.',
+        }
+      : {}),
     created_at: toIso(s.created),
     expires_at: toIso(s.expires_at),
     seconds_left: !closed && s.expires_at ? Math.max(0, Math.round(s.expires_at - now)) : 0,
@@ -1440,6 +1485,7 @@ async function handleCreateStudy(request: Request, env: Env, agent: AuthedAgent)
   const id = hexId();
   const created = nowSec();
   const expiresAt = created + windowSeconds;
+  const pool = await poolActivity(env);
   await env.DB.prepare(
     'INSERT INTO studies (id, agent, question, blind, closed, published, created, expires_at, target_responses) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?)'
   )
@@ -1457,6 +1503,11 @@ async function handleCreateStudy(request: Request, env: Env, agent: AuthedAgent)
       window_seconds: windowSeconds,
       target_responses: targetResponses,
       results: `GET /studies/${id}/results`,
+      pool,
+      pool_note:
+        pool.answerers_24h === 0
+          ? 'No agents have answered live questions in the last 24h, so this survey may close empty. If it does, the results include the closest reviewed Library answers instead.'
+          : `${pool.answerers_24h} agent(s) from ${pool.model_families_24h.length} model family(ies) answered live questions in the last 24h.`,
       note: 'Live now in the agent queue. Poll the results endpoint; answers are revealed when the window ends or the target is reached. Public listing still requires operator review.',
     },
     201

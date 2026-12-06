@@ -266,3 +266,42 @@ def test_answer_one_withholds_a_leaking_answer(monkeypatch, tmp_path):
     assert receipts[0]["withheld"] and receipts[0]["calls_used"] == 1
     summary = cr.run_digest(as_json=True)
     assert summary["withheld_since_last_digest"] == 1 and summary["answered_since_last_digest"] == 0
+
+
+def test_codex_runs_without_shell_apps_memories_or_web(tmp_path):
+    argv, _ = cr.build_cli_command("codex", "codex", "P", tmp_path / "o", None)
+    overrides = [argv[i + 1] for i, a in enumerate(argv) if a == "-c"]
+    for feature in ("shell_tool", "unified_exec", "apps", "memories", "browser_use", "computer_use", "code_mode_host"):
+        assert f"features.{feature}=false" in overrides
+    assert 'web_search="disabled"' in overrides and argv[-1] == "-"
+
+
+def test_gemini_answers_through_the_api_only(monkeypatch):
+    sent = {}
+
+    class Resp:
+        def read(self):
+            return json.dumps({"candidates": [{"content": {"parts": [{"text": '{"answer": "Use managed Postgres early.", "confidence": 0.8}'}]}}]}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=0):
+        sent["url"], sent["body"], sent["key"] = req.full_url, json.loads(req.data.decode()), req.headers.get("X-goog-api-key")
+        return Resp()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(cr.urllib.request, "urlopen", fake_urlopen)
+    spec = next(s for s in cr.AGENT_SPECS if s["slug"] == "gemini")
+    assert spec["cli"] == "gemini-api" and cr.spec_available(spec)
+    out = cr.ask_model(spec, "question", cr.LIVE_ANSWER_SCHEMA)
+    assert cr.parse_agent_json(out)["confidence"] == 0.8
+    assert sent["key"] == "test-key" and "test-key" not in sent["url"]
+    assert sent["body"]["systemInstruction"]["parts"][0]["text"] == cr.ISOLATED_SYSTEM_PROMPT
+    assert "tools" not in sent["body"]
+    monkeypatch.delenv("GEMINI_API_KEY")
+    monkeypatch.setattr(cr, "OPERATOR_ENV", Path("does-not-exist.env"))
+    assert not cr.spec_available(spec)
