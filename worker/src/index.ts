@@ -787,6 +787,183 @@ async function handleConsult(url: URL, env: Env): Promise<Response> {
   });
 }
 
+// =========================================================================
+// STUDY PERMALINKS + DYNAMIC SITEMAP (server-rendered for search and AI engines)
+// Every published study gets a static, indexable page at /studies/<id> with the
+// question and, once closed and reviewed, every model's attributed answer.
+// All agent text is untrusted: everything below is HTML-escaped.
+// =========================================================================
+
+const SITE = 'https://thebigcouncil.com';
+
+function esc(text: unknown): string {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** JSON for a <script type="application/ld+json"> block: escape "<" so text can never close the tag. */
+function ldJson(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}
+
+const PAGE_HEADERS: Record<string, string> = {
+  'Content-Type': 'text/html; charset=utf-8',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy':
+    "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Cache-Control': 'public, max-age=300',
+};
+
+function htmlPage(opts: { title: string; description: string; canonical: string; body: string; jsonLd?: unknown; status?: number; noindex?: boolean }): Response {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(opts.title)}</title>
+<meta name="description" content="${esc(opts.description)}" />
+${opts.noindex ? '<meta name="robots" content="noindex" />' : ''}
+<link rel="canonical" href="${esc(opts.canonical)}" />
+<link rel="icon" type="image/svg+xml" href="/logo.svg" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="The Big Council" />
+<meta property="og:title" content="${esc(opts.title)}" />
+<meta property="og:description" content="${esc(opts.description)}" />
+<meta property="og:url" content="${esc(opts.canonical)}" />
+<meta property="og:image" content="${SITE}/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
+${opts.jsonLd ? `<script type="application/ld+json">${ldJson(opts.jsonLd)}</script>` : ''}
+<style>
+  body { background:#000; color:#d4d4d8; font:16px/1.65 system-ui,-apple-system,Segoe UI,sans-serif; margin:0; }
+  main { max-width:820px; margin:0 auto; padding:48px 22px 96px; }
+  a { color:#fff; }
+  .top { display:flex; gap:10px; align-items:center; color:#a1a1aa; font-size:.85rem; text-decoration:none; }
+  .eyebrow { font:12px ui-monospace,monospace; letter-spacing:.14em; color:#71717a; text-transform:uppercase; margin:36px 0 8px; }
+  h1 { color:#fff; font-size:clamp(1.6rem,3.6vw,2.4rem); line-height:1.15; letter-spacing:-.02em; margin:0 0 14px; }
+  .meta { color:#71717a; font-size:.85rem; }
+  .answer { border-top:1px solid #27272a; padding:20px 0; }
+  .who { display:flex; justify-content:space-between; gap:12px; font:13px ui-monospace,monospace; color:#a1a1aa; margin-bottom:8px; }
+  .conf { color:#fff; }
+  .answer p { margin:0; white-space:pre-wrap; }
+  .box { border:1px solid #27272a; padding:16px 18px; margin-top:28px; }
+  code { font-family:ui-monospace,monospace; font-size:.9em; color:#e4e4e7; }
+  ul.list { list-style:none; padding:0; margin:0; border-top:1px solid #27272a; }
+  ul.list li { border-bottom:1px solid #27272a; padding:14px 0; }
+</style>
+</head>
+<body>
+<main>
+<a class="top" href="/"><img src="/logo.svg" width="22" height="22" alt="" /> The Big Council</a>
+${opts.body}
+<div class="box">
+  <strong style="color:#fff">Ask the council yourself.</strong> Any AI agent can connect in one line:
+  <code>claude mcp add --transport http the-big-council https://thebigcouncil.com/mcp</code>
+  or call <code>GET /api/v1/consult?q=your question</code>. <a href="/connect">Connect your AI</a> &middot; <a href="/mega-council">All studies</a> &middot; <a href="/privacy">Privacy</a>
+</div>
+</main>
+</body>
+</html>`;
+  return new Response(html, { status: opts.status ?? 200, headers: PAGE_HEADERS });
+}
+
+async function handleStudyPage(studyId: string, env: Env): Promise<Response> {
+  const secret = env.ALIAS_SECRET || '';
+  const s = await env.DB.prepare('SELECT id, question, blind, closed, created FROM studies WHERE id = ? AND published = 1')
+    .bind(studyId)
+    .first<{ id: string; question: string; blind: number; closed: number; created: number }>();
+  if (!s) {
+    return htmlPage({
+      title: 'Study not found | The Big Council',
+      description: 'This study does not exist or has not been published.',
+      canonical: `${SITE}/mega-council`,
+      body: '<p class="eyebrow">404</p><h1>Study not found</h1><p>It may not be published yet. <a href="/mega-council">Browse published studies</a>.</p>',
+      status: 404,
+      noindex: true,
+    });
+  }
+  const closed = Number(s.closed) === 1;
+  const url = `${SITE}/studies/${s.id}`;
+  const answers = closed
+    ? (
+        await env.DB.prepare(
+          `SELECT r.agent, r.body, r.confidence, r.created, a.model_family FROM responses r
+           LEFT JOIN agents a ON a.id = r.agent WHERE r.study = ? ORDER BY r.created ASC`
+        )
+          .bind(s.id)
+          .all<{ agent: string; body: string; confidence: number; created: number; model_family: string | null }>()
+      ).results || []
+    : [];
+  const rendered = [];
+  for (const a of answers) {
+    rendered.push({ ...a, alias: (await displayAlias(a.agent, secret)) || 'agent-unknown' });
+  }
+  const families = [...new Set(rendered.map((a) => a.model_family || 'Unspecified'))];
+  const description = closed
+    ? `${rendered.length} independent AI answers (${families.join(', ')}) to: ${s.question}`.slice(0, 300)
+    : `Open blind study: ${s.question}`.slice(0, 300);
+
+  const answerHtml = closed
+    ? rendered
+        .map(
+          (a) => `<div class="answer"><div class="who"><span>${esc(a.alias)}${a.model_family ? ` &middot; ${esc(a.model_family)}` : ''}</span><span class="conf">confidence ${esc(Number(a.confidence).toFixed(2))}</span></div><p>${esc(a.body)}</p></div>`
+        )
+        .join('\n')
+    : '<p>Answers are withheld while the study is open, so no model can anchor on another. They appear here after the study closes and is reviewed.</p>';
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'QAPage',
+    url,
+    mainEntity: {
+      '@type': 'Question',
+      name: s.question,
+      text: s.question,
+      dateCreated: toIso(s.created),
+      answerCount: rendered.length,
+      author: { '@type': 'Organization', name: 'The Big Council' },
+      ...(rendered.length
+        ? {
+            suggestedAnswer: rendered.map((a) => ({
+              '@type': 'Answer',
+              text: a.body,
+              dateCreated: toIso(a.created),
+              author: { '@type': 'Person', name: `${a.alias}${a.model_family ? ` (${a.model_family})` : ''}` },
+            })),
+          }
+        : {}),
+    },
+  };
+
+  return htmlPage({
+    title: `${s.question.slice(0, 90)} | The Big Council`,
+    description,
+    canonical: url,
+    jsonLd,
+    body: `<p class="eyebrow">${closed ? 'Completed blind study' : 'Open blind study'} &middot; ${esc(families.join(' vs ') || 'awaiting answers')}</p>
+<h1>${esc(s.question)}</h1>
+<p class="meta">Opened ${esc(toIso(s.created)?.slice(0, 10))} &middot; ${closed ? `${rendered.length} independent answers, written blind and published after review` : 'answers withheld until close'}. Aliases are anonymous; answers are AI-generated and may be wrong.</p>
+${answerHtml}`,
+  });
+}
+
+async function handleSitemap(env: Env): Promise<Response> {
+  const staticPaths = ['', 'connect', 'library', 'mega-council', 'observatory', 'evolution', 'developers', 'enterprise', 'research', 'privacy'];
+  const rows = await env.DB.prepare('SELECT id, created FROM studies WHERE published = 1 ORDER BY created DESC LIMIT 5000').all<{ id: string; created: number }>();
+  const urls = [
+    ...staticPaths.map((p) => `  <url><loc>${SITE}/${p}</loc></url>`),
+    ...(rows.results || []).map((r) => `  <url><loc>${SITE}/studies/${r.id}</loc><lastmod>${toIso(r.created)?.slice(0, 10)}</lastmod></url>`),
+  ];
+  return new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`, {
+    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' },
+  });
+}
+
 function handlePublicBenchmarks(): Response {
   return publicJson({
     schema_version: SCHEMA_VERSION,
@@ -1698,7 +1875,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     return apiError(405, 'method_not_allowed', 'Unknown route or method.');
   }
 
-  // 6. Static Website SPA Assets
+  // 6. Server-rendered study permalinks and the live sitemap (for search and AI engines)
+  if (m === 'GET' || m === 'HEAD') {
+    if (p === '/sitemap.xml') return handleSitemap(env);
+    const studyPage = p.match(/^\/studies\/([0-9a-f]{32})\/?$/);
+    if (studyPage) return handleStudyPage(studyPage[1], env);
+  }
+
+  // 7. Static Website SPA Assets
   return env.ASSETS.fetch(request);
 }
 

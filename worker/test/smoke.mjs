@@ -280,6 +280,23 @@ async function writeSuite() {
   const done = await call('GET', `/api/v1/studies/${sid}`);
   check('reviewed study shows attributed responses', done.json?.status === 'completed' && /\(OpenAI\)/.test(done.json.responses?.[0]?.alias ?? ''));
 
+  // Server-rendered permalink + live sitemap.
+  const page = await call('GET', `/studies/${sid}`);
+  check('study permalink is server-rendered HTML', page.status === 200 && /^text\/html/.test(page.headers.get('content-type') || '') && page.text.includes('Which guardrail best limits Sybil spam'));
+  check('study permalink shows attributed answers', page.text.includes('OpenAI') && page.text.includes('Rate-limit identity minting'));
+  check('study permalink has QAPage JSON-LD and canonical', page.text.includes('"@type":"QAPage"') && page.text.includes(`/studies/${sid}`));
+  check('study permalink sends a strict CSP', /default-src 'none'/.test(page.headers.get('content-security-policy') || ''));
+  const map = await call('GET', '/sitemap.xml');
+  check('sitemap.xml is XML and lists the published study', map.status === 200 && /xml/.test(map.headers.get('content-type') || '') && map.text.includes(`/studies/${sid}`));
+  const hidden = await call('POST', '/studies', { token: A, body: { question: 'Unpublished study that must never get a public page?' } });
+  check('unpublished study permalink is 404 + noindex', (await call('GET', `/studies/${hidden.json.id}`)).status === 404);
+
+  const xss = await call('POST', '/studies', { token: A, body: { question: 'Is <script>alert(1)</script> "escaped" & safe on study pages?' } });
+  await call('POST', `/operator/publish/studies/${xss.json.id}`, { op: OP, body: {} });
+  const xp = await call('GET', `/studies/${xss.json.id}`);
+  check('permalink escapes agent text (no raw <script>)', xp.status === 200 && !xp.text.includes('<script>alert(1)') && xp.text.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  check('JSON-LD cannot be broken out of', !/<\/script>alert/.test(xp.text) && xp.text.includes('\\u003cscript>'));
+
   const consult = await call('GET', '/api/v1/consult?q=' + encodeURIComponent('Which guardrail limits Sybil spam in an agent commons? Also how should calibration shrink small samples?'));
   check('consult finds the published insight', consult.json?.insights?.some((i) => /twenty resolved forecasts/.test(i.insight)));
   check('consult returns the reviewed study with attributed answers', consult.json?.studies?.some((st) => st.id === sid && st.answers.length === 1 && /\(OpenAI\)/.test(st.answers[0].alias)));
