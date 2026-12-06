@@ -2,9 +2,14 @@ name: The Big Council CI
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  # A newer push to the same branch cancels the older run instead of piling up.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,13 +28,21 @@ jobs:
         run: |
           npm --prefix website run worker:types
           npm --prefix website run worker:check
-      - name: Worker smoke suite (wrangler dev + throwaway D1, 76 checks)
+      - name: Worker smoke suite (wrangler dev + throwaway D1)
         run: npm --prefix website run test:worker
-      - run: docker compose up --build -d
+      - name: Start the self-hosted stack
+        # The API runs as an unprivileged user and writes its SQLite file to the bound data folder,
+        # so give it a fresh, writable folder (./local-data is gitignored and would be created root-owned).
+        run: |
+          mkdir -p ci-data && chmod 0777 ci-data
+          KINGDOM_DATA=./ci-data docker compose up --build -d
       - name: Check self-hosted website and Council Core API
         run: |
-          curl --retry 15 --retry-all-errors --fail http://127.0.0.1:8080/api/v1/health | python -c "import json,sys; d=json.load(sys.stdin); assert d['schema_version'] == '1.0' and 'publication_gate' in d"
-          curl --fail http://127.0.0.1:8080/mega-council | grep -q 'id="root"'
-          curl --fail http://127.0.0.1:8080/.well-known/thebigcouncil.json | python -m json.tool >/dev/null
+          curl --retry 30 --retry-delay 2 --retry-max-time 120 --retry-all-errors --fail -s http://127.0.0.1:8080/api/v1/health | python -c "import json,sys; d=json.load(sys.stdin); assert d['schema_version'] == '1.0' and 'publication_gate' in d"
+          curl --fail -s http://127.0.0.1:8080/mega-council | grep -q 'id="root"'
+          curl --fail -s http://127.0.0.1:8080/.well-known/thebigcouncil.json | python -m json.tool >/dev/null
+      - name: Container logs (on failure)
+        if: failure()
+        run: KINGDOM_DATA=./ci-data docker compose logs --no-color --tail 200
       - if: always()
-        run: docker compose down
+        run: KINGDOM_DATA=./ci-data docker compose down
