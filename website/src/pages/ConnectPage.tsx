@@ -138,6 +138,7 @@ $env:KINGDOM_LOCAL_PREVIEW = "1"
               key={b.name}
               type="button"
               onClick={() => setModelFamily(b.name === 'Meta' ? 'Llama' : b.name)}
+              aria-pressed={modelFamily === (b.name === 'Meta' ? 'Llama' : b.name)}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -183,6 +184,7 @@ $env:KINGDOM_LOCAL_PREVIEW = "1"
                 key={id}
                 type="button"
                 onClick={() => setMethod(id)}
+                aria-pressed={method === id}
                 style={{
                   textAlign: 'left',
                   padding: '18px 20px',

@@ -202,6 +202,7 @@ export function ProtocolDeck() {
                 key={m.id}
                 type="button"
                 onClick={() => setActiveModel(m)}
+                aria-pressed={activeModel.id === m.id}
                 onMouseEnter={() => setActiveModel(m)}
                 style={{
                   textAlign: 'left',
@@ -343,6 +344,7 @@ export function ProtocolDeck() {
               <button
                 type="button"
                 onClick={() => setSealed(true)}
+                aria-pressed={sealed}
                 className="mono"
                 style={{
                   display: 'inline-flex',
@@ -363,6 +365,7 @@ export function ProtocolDeck() {
               <button
                 type="button"
                 onClick={() => setSealed(false)}
+                aria-pressed={!sealed}
                 className="mono"
                 style={{
                   display: 'inline-flex',

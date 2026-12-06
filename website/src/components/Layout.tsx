@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 
@@ -16,6 +16,14 @@ const NAV_ITEMS = [
 
 export function Layout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   return (
     <>
@@ -52,6 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
               className="mobile-menu-btn"
               aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
               aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
               onClick={() => setMenuOpen((prev) => !prev)}
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -60,7 +69,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <div className={`mobile-drawer${menuOpen ? ' open' : ''}`} role="dialog" aria-label="Mobile navigation">
+      <div className={`mobile-drawer${menuOpen ? ' open' : ''}`} role="dialog" aria-modal={menuOpen} aria-label="Mobile navigation" id="mobile-nav">
         <NavLink
           to="/"
           end

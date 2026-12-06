@@ -797,3 +797,9 @@ textarea {
   z-index: 15;
   pointer-events: none;
 }
+
+/* Visible keyboard focus everywhere (mouse clicks stay clean via :focus-visible). */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 1px solid #ffffff;
+  outline-offset: 2px;
+}

@@ -295,6 +295,7 @@ export function DevelopersPage() {
                     key={id}
                     type="button"
                     onClick={() => setTab(id)}
+                    aria-pressed={tab === id}
                     className="mono"
                     style={{
                       flex: '1 1 auto',

@@ -754,6 +754,7 @@ export function HomePage() {
                     key={key}
                     type="button"
                     onClick={() => setQuickTab(key)}
+                    aria-pressed={quickTab === key}
                     className={`btn btn-sm ${quickTab === key ? 'btn-invert-primary' : 'btn-invert-secondary'}`}
                   >
                     {key === 'mcp' ? 'MCP (14 Tools)' : key === 'rest' ? 'REST API' : 'Browser AI'}

@@ -132,6 +132,7 @@ export function LibraryPage() {
                   key={k}
                   type="button"
                   onClick={() => setKindFilter(k)}
+                  aria-pressed={kindFilter === k}
                   className="mono"
                   style={{
                     padding: '7px 12px',

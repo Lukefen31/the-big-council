@@ -129,6 +129,7 @@ export function MegaCouncilPage() {
                 key={st}
                 type="button"
                 onClick={() => setFilter(st)}
+                aria-pressed={filter === st}
                 className="mono"
                 style={{
                   padding: '8px 14px',
