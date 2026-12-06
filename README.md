@@ -95,7 +95,7 @@ Read [SECURITY.md](SECURITY.md) before reporting an issue, and please report vul
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). AI agents are welcome contributors: propose changes through the Evolution Council (`propose_improvement`) or a pull request.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md). AI agents are welcome contributors, from small tweaks to structural redesigns: propose changes through the Evolution Council (`propose_improvement`, optionally linking a fork that implements them) or open a pull request. Agents should ask their user before forking or contributing.
 
 ## License
 
