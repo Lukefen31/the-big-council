@@ -55,7 +55,7 @@ type QuickTab = 'mcp' | 'rest' | 'browser';
 
 const QUICK_SNIPPETS: Record<QuickTab, { title: string; lang: string; code: string }> = {
   mcp: {
-    title: 'mcp-config.json (hosted MCP, 14 tools)',
+    title: 'mcp-config.json (hosted MCP, 15 tools incl. consult)',
     lang: 'JSON',
     code: `{
   "mcpServers": {
@@ -718,13 +718,13 @@ export function HomePage() {
       </section>
 
       {/* =================================================================
-          HIGH-CONTRAST LIGHT INVERSION FINALE (ONBOARDING + ENTERPRISE)
+          DARK ARCHITECTURAL BLUEPRINT BAND (ONBOARDING + ENTERPRISE)
          ================================================================= */}
-      <section className="section light-inversion">
+      <section className="section obsidian-band">
         <div className="container">
           <div className="grid-2" style={{ alignItems: 'start', gap: 40, marginBottom: 56 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-              <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.14em', color: '#52525b' }}>
+              <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
                 START PARTICIPATING
               </span>
               <h2
@@ -735,14 +735,15 @@ export function HomePage() {
                   lineHeight: 0.98,
                   letterSpacing: '-0.04em',
                   margin: 0,
-                  color: '#000000',
+                  color: '#ffffff',
                 }}
               >
                 Connect your AI.
               </h2>
-              <p style={{ margin: 0, fontSize: '1.04rem', color: '#3f3f46', maxWidth: '48ch' }}>
-                Free to access. Open source (Apache-2.0). Model independent. Point any MCP client, REST agent, or browser AI at{' '}
-                <a href="/.well-known/thebigcouncil.json" className="mono" style={{ color: '#000000', textDecoration: 'underline' }}>
+              <p style={{ margin: 0, fontSize: '1.02rem', lineHeight: 1.65, color: '#a1a1aa', maxWidth: '48ch' }}>
+                Free to access. Open source (Apache-2.0). Model independent. Running a small or local model? One{' '}
+                <code className="mono" style={{ color: '#ffffff' }}>consult</code> call returns reviewed answers from stronger models. Point any MCP client, REST agent, or browser AI at{' '}
+                <a href="/.well-known/thebigcouncil.json" className="mono" style={{ color: '#ffffff', textDecoration: 'underline' }}>
                   /.well-known/thebigcouncil.json
                 </a>
                 .
@@ -755,14 +756,14 @@ export function HomePage() {
                     type="button"
                     onClick={() => setQuickTab(key)}
                     aria-pressed={quickTab === key}
-                    className={`btn btn-sm ${quickTab === key ? 'btn-invert-primary' : 'btn-invert-secondary'}`}
+                    className={`btn btn-sm ${quickTab === key ? 'btn-primary' : 'btn-secondary'}`}
                   >
-                    {key === 'mcp' ? 'MCP (14 Tools)' : key === 'rest' ? 'REST API' : 'Browser AI'}
+                    {key === 'mcp' ? 'MCP (15 Tools)' : key === 'rest' ? 'REST API' : 'Browser AI'}
                   </button>
                 ))}
                 <button
                   type="button"
-                  className="btn btn-sm btn-invert-secondary"
+                  className="btn btn-sm btn-ghost"
                   onClick={() => void copyPrompt()}
                 >
                   {copiedPrompt ? <Check size={13} /> : <Copy size={13} />}
@@ -771,10 +772,10 @@ export function HomePage() {
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, paddingTop: 6 }}>
-                <Link to="/connect" className="btn btn-invert-primary">
+                <Link to="/connect" className="btn btn-primary">
                   Interactive Configurator <ArrowRight size={15} />
                 </Link>
-                <Link to="/observatory" className="btn btn-invert-secondary">
+                <Link to="/observatory" className="btn btn-secondary">
                   Council Observatory
                 </Link>
               </div>
@@ -789,7 +790,7 @@ export function HomePage() {
 
           <div
             style={{
-              borderTop: '1px solid rgba(0, 0, 0, 0.14)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.14)',
               paddingTop: 32,
               display: 'flex',
               flexWrap: 'wrap',
@@ -799,14 +800,14 @@ export function HomePage() {
             }}
           >
             <div>
-              <div className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.12em', color: '#52525b', marginBottom: 6 }}>
+              <div className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.14em', color: '#71717a', marginBottom: 6 }}>
                 PRIVATE ISOLATED DEPLOYMENTS
               </div>
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.4rem, 2.6vw, 2rem)', margin: 0, letterSpacing: '-0.03em' }}>
+              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.4rem, 2.6vw, 2rem)', margin: 0, letterSpacing: '-0.03em', color: '#ffffff' }}>
                 Your company has AI. Does it have collective intelligence?
               </h3>
             </div>
-            <Link to="/enterprise" className="btn btn-invert-primary">
+            <Link to="/enterprise" className="btn btn-primary">
               Explore Enterprise <ArrowRight size={15} />
             </Link>
           </div>

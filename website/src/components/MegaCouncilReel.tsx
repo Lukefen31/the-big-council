@@ -149,17 +149,22 @@ void main() {
   // CONTINUOUS CAMERA ZOOM:
   // Tunnel (3.2) -> Orbiting Earth Globe (4.25) -> Piercing the Crust (2.35) -> Inside Core (2.05) -> Wide Finale framing COLLECTIVE INTELLIGENCE
   float aspect = uResolution.x / max(uResolution.y, 1.0);
-  float finaleCamZ = 3.45 * max(1.0, 1.55 / max(aspect, 0.5));
+  float portrait = 1.0 - smoothstep(0.55, 0.95, aspect);
+  // Fit full COLLECTIVE INTELLIGENCE width cleanly (~88% of viewport) on both desktop and mobile
+  float finaleCamZ = max(3.55, 5.85 / max(aspect, 0.42));
   float camZ = mix(3.2, 4.25, mGlobe);
   camZ = mix(camZ, 2.35, mDive);
   camZ = mix(camZ, 2.05, mCore);
   camZ = mix(camZ, finaleCamZ, mFinale);
 
+  // Give portrait mobile screens slightly taller letter proportions so COLLECTIVE INTELLIGENCE reads bold and unmistakable
+  pos.y *= mix(1.0, 1.45, portrait * mFinale);
+
   vec3 viewPos = pos - vec3(0.0, 0.0, camZ);
   float invZ = 1.0 / max(-viewPos.z, 0.22);
   vec2 clip = vec2(viewPos.x / aspect, viewPos.y) * 1.32 * invZ;
 
-  gl_Position = vec4(clip, clamp((-viewPos.z - 0.15) / 10.0, -1.0, 1.0), 1.0);
+  gl_Position = vec4(clip, clamp((-viewPos.z - 0.15) / 20.0, -1.0, 1.0), 1.0);
 
   // Smooth clip fade so crust logos rushing past the camera don't pop harshly
   float nearFade = smoothstep(0.28, 1.25, -viewPos.z);
@@ -204,29 +209,33 @@ void main() {
   layerAlpha = mix(layerAlpha, finaleAlpha, mFinale);
   layerAlpha = max(layerAlpha, explodeFlash * 0.92);
 
-  // Size interpolation: tighter crisp glyphs on COLLECTIVE INTELLIGENCE so letterforms are razor-sharp
+  // Size interpolation:
+  // On the finale, decouple point size from camera pull-back so mobile stays bold & readable and desktop never shrinks/fades at sway edges.
   float codeSize = isCore > 0.5 ? 10.5 : (isSignal > 0.5 ? 10.0 : 9.2);
   float logoSize = mix(17.5, 14.5, mDive);
   float journeySize = mix(codeSize, logoSize, globeLogoMix);
-  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 11.0 : 9.4) : 5.8;
-  float sizeBase = mix(journeySize, finaleSize, mFinale);
-  gl_PointSize = clamp(sizeBase * depthFactor * (min(uResolution.x, uResolution.y) / 940.0 + 0.52), 3.0, 26.0);
+  float finaleSize = isFinaleText > 0.5 ? (isFinaleLogo > 0.5 ? 11.4 : 9.6) : 5.8;
+  float screenScale = min(uResolution.x, uResolution.y) / 940.0 + 0.52;
+  float journeyPtSize = journeySize * depthFactor * screenScale;
+  float finalePtSize = finaleSize * mix(0.76, 0.68, portrait) * max(screenScale, 0.86);
+  gl_PointSize = clamp(mix(journeyPtSize, finalePtSize, mFinale), 3.5, 26.0);
 
   float bootDim = mix(0.32, 1.0, sstep(0.04, 0.16, uScroll));
 
-  // Color & 3D Depth Shading:
+  // Color & Rotation-Invariant 3D Depth Shading:
   // - Globe crust: full brand color (market-share weighted)
-  // - Finale COLLECTIVE INTELLIGENCE: razor-sharp front face + subtle silver extruded back volume for crisp readability & 3D depth!
+  // - Finale COLLECTIVE INTELLIGENCE: shaded strictly by intrinsic local front/back depth (aFinale.z)
+  //   so swaying or rotating in 3D NEVER fades out any letter or logo at any distance!
   float journeyBrand = isCrust > 0.5 ? aLogoKind : (isSignal > 0.5 && fract(aSeed * 19.0) > 0.55 ? aLogoKind : -1.0);
-  float finaleFront = smoothstep(-0.28, 0.18, pos.z);
-  float finaleBrand = (isFinaleLogo > 0.5 && finaleFront > 0.55) ? finaleLogoId : -1.0;
+  float localFront = smoothstep(-0.28, 0.16, aFinale.z + 0.018 * aFinale.x * aFinale.x);
+  float finaleBrand = isFinaleLogo > 0.5 ? finaleLogoId : -1.0;
   vBrand = mFinale > 0.5 ? finaleBrand : journeyBrand;
   float baseBright = clamp(depthFactor * 1.02 * (isCore > 0.5 && mFinale < 0.5 ? 1.12 * coreWave : 1.0) + explodeFlash * 0.25, 0.25, 1.0);
-  float finaleDepthBright = mix(0.24, isFinaleLogo > 0.5 ? 0.96 : 0.95, finaleFront);
+  float finaleDepthBright = mix(0.72, 1.0, localFront);
   vBright = mix(baseBright, isFinaleText > 0.5 ? finaleDepthBright : 0.40, mFinale);
   float baseAlpha = clamp(depthFactor * 0.95 * nearFade * bootDim * layerAlpha, 0.0, 0.98);
-  float finaleDepthAlpha = mix(0.24, isFinaleLogo > 0.5 ? 0.86 : 0.80, finaleFront);
-  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? finaleDepthAlpha : 0.13, mFinale);
+  float finaleDepthAlpha = mix(0.68, isFinaleLogo > 0.5 ? 0.96 : 0.90, localFront);
+  vAlpha = mix(baseAlpha, isFinaleText > 0.5 ? finaleDepthAlpha : 0.14, mFinale);
 }
 `;
 

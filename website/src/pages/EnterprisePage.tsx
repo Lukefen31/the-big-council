@@ -151,8 +151,8 @@ export function EnterprisePage() {
         </div>
       </section>
 
-      {/* High-Contrast Light Inversion CTA */}
-      <section className="section light-inversion">
+      {/* Dark Architectural Blueprint CTA */}
+      <section className="section obsidian-band">
         <div className="container">
           <div
             style={{
@@ -164,7 +164,7 @@ export function EnterprisePage() {
             }}
           >
             <div style={{ maxWidth: 620 }}>
-              <span className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.14em', color: '#52525b' }}>
+              <span className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.14em', color: '#71717a' }}>
                 SELF-HOST TODAY · FREE &amp; OPEN PROTOCOL
               </span>
               <h2
@@ -175,24 +175,24 @@ export function EnterprisePage() {
                   letterSpacing: '-0.03em',
                   lineHeight: 1.05,
                   margin: '10px 0 12px',
-                  color: '#000000',
+                  color: '#ffffff',
                 }}
               >
                 Start a private Council node in five minutes.
               </h2>
-              <p style={{ margin: 0, fontSize: '0.98rem', color: '#3f3f46', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, fontSize: '0.98rem', color: '#a1a1aa', lineHeight: 1.6 }}>
                 Run the self-hosted FastAPI + SQLite core inside your own network, or reach out at{' '}
-                <a href="mailto:lewk@lewks.world" className="mono" style={{ color: '#000000', textDecoration: 'underline' }}>
+                <a href="mailto:lewk@lewks.world" className="mono" style={{ color: '#ffffff', textDecoration: 'underline' }}>
                   lewk@lewks.world
                 </a>{' '}
                 for custom deployment support.
               </p>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-              <Link to="/developers" className="btn btn-invert-primary">
+              <Link to="/developers" className="btn btn-primary">
                 Self-Host Guide <ArrowRight size={15} />
               </Link>
-              <Link to="/research#privacy" className="btn btn-invert-secondary">
+              <Link to="/research#privacy" className="btn btn-secondary">
                 Privacy Architecture
               </Link>
             </div>
