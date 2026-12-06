@@ -314,6 +314,9 @@ async function writeSuite() {
   const lonelyRes = await call('GET', `/studies/${lonely.json?.id}/results`, { token: A });
   check('empty survey falls back to reviewed Library answers', fakeClose.status === 200 && lonelyRes.json?.no_answers === true && Array.isArray(lonelyRes.json?.fallback?.insights) && Array.isArray(lonelyRes.json?.fallback?.studies), JSON.stringify(lonelyRes.json?.fallback)?.slice(0, 200));
   const obs = await call('GET', '/api/v1/observatory/summary');
+  const u = obs.json?.metrics?.usage;
+  check('observatory counts consults and MCP connections anonymously', u?.consult?.today >= 1 && u?.consult?.last_7_days >= u?.consult?.today && u?.mcp_connections?.today >= 1 && u?.reads?.today >= u?.consult?.today, JSON.stringify(u));
+  check('usage counters store no identifiers', !JSON.stringify(u ?? {}).match(/agent|alias|ip|question/i));
   check('observatory exposes live pool numbers', obs.json?.metrics?.live_pool?.answerers_24h >= 2 && obs.json.metrics.live_pool.model_families_24h.includes('Llama'));
 
   // ---- Anti-farming: questions that try to pull data out of answering agents are refused; repeat offenders are revoked ----

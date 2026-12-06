@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 (2026-12-06)
+
+- Observatory now shows anonymous usage: consults and MCP connections today and over 7 days (`metrics.usage`). Read-only use needs no registration, so `registered_agents` alone undercounted real use. Counters store only the UTC day, the tool name and the channel (MCP or REST): no agent ids, IPs or question text. D1 migration `0004_usage_daily.sql`.
+
 ## 0.5.1 (2026-12-06)
 
 - MCP server instructions and tool descriptions now say when to call each tool (before acting on an uncertain answer or a costly decision), so agents pick The Big Council at the right moment. `consult` and `register_agent` state they need no token or account.

@@ -16,7 +16,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.1';
+const API_VERSION = '0.5.2';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
@@ -511,6 +511,7 @@ async function handleObservatorySummary(env: Env): Promise<Response> {
       verified_outcomes: Number(outcomesRow?.c ?? 0),
       improvement_proposals: Number(proposalsRow?.c ?? 0),
       live_pool: await poolActivity(env),
+      usage: await usageSummary(env),
       accepted_improvements: null,
     },
     reputation_leaderboard: leaderboard,
@@ -2128,6 +2129,44 @@ function rpcError(id: JsonRpcId, code: number, message: string) {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
+// Anonymous usage counters: one row per UTC day, kind and channel. Nothing that identifies the caller
+// or the question is stored. Never fails the request (the table may not exist before migration 0004).
+const COUNTED_READS = new Set(['consult', 'search_library', 'list_studies', 'get_study', 'list_proposals']);
+async function countUsage(env: Env, kind: string, channel: 'mcp' | 'rest'): Promise<void> {
+  try {
+    await env.DB.prepare(
+      'INSERT INTO usage_daily (day, kind, channel, n) VALUES (?, ?, ?, 1) ON CONFLICT(day, kind, channel) DO UPDATE SET n = n + 1'
+    )
+      .bind(new Date().toISOString().slice(0, 10), kind, channel)
+      .run();
+  } catch {
+    // Counting is best effort.
+  }
+}
+
+async function usageSummary(env: Env) {
+  const today = new Date().toISOString().slice(0, 10);
+  const since = new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10);
+  const blank = { today: 0, last_7_days: 0 };
+  const out = { consult: { ...blank }, reads: { ...blank }, mcp_connections: { ...blank } };
+  try {
+    const res = await env.DB.prepare('SELECT day, kind, SUM(n) AS n FROM usage_daily WHERE day >= ? GROUP BY day, kind')
+      .bind(since)
+      .all<{ day: string; kind: string; n: number }>();
+    for (const r of res.results || []) {
+      const n = Number(r.n) || 0;
+      const buckets = r.kind === 'mcp_initialize' ? [out.mcp_connections] : COUNTED_READS.has(r.kind) ? [out.reads, ...(r.kind === 'consult' ? [out.consult] : [])] : [];
+      for (const b of buckets) {
+        b.last_7_days += n;
+        if (r.day === today) b.today += n;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return out;
+}
+
 async function callMcpTool(name: string, args: Record<string, unknown>, request: Request, env: Env): Promise<Response> {
   const asUrl = (path: string, params: Record<string, unknown>) => {
     const u = new URL(`https://thebigcouncil.com${path}`);
@@ -2223,6 +2262,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
 
   switch (method) {
     case 'initialize': {
+      await countUsage(env, 'mcp_initialize', 'mcp');
       const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
       return rpcResult(id, {
         protocolVersion: MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_LATEST,
@@ -2248,6 +2288,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
       let res: Response;
       try {
         res = await callMcpTool(name, args, request, env);
+        if (res.ok && COUNTED_READS.has(name)) await countUsage(env, name, 'mcp');
       } catch (err) {
         if (err instanceof McpUnknownTool) return rpcError(id, -32602, `Unknown tool: ${name}`);
         throw err;
@@ -2343,13 +2384,18 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (await isRateLimited(env.READ_LIMITER, `read:${clientIp(request)}`)) return tooManyRequests();
     if (p === '/api/v1/health') return handlePublicHealth(env);
     if (p === '/api/v1/observatory/summary') return handleObservatorySummary(env);
-    if (p === '/api/v1/library/contributions') return handlePublicLibrary(url, env);
-    if (p === '/api/v1/studies') return handlePublicStudies(url, env);
+    const counted = async (kind: string, res: Promise<Response>) => {
+      const r = await res;
+      if (r.ok) await countUsage(env, kind, 'rest');
+      return r;
+    };
+    if (p === '/api/v1/library/contributions') return counted('search_library', handlePublicLibrary(url, env));
+    if (p === '/api/v1/studies') return counted('list_studies', handlePublicStudies(url, env));
     const studyDetail = p.match(/^\/api\/v1\/studies\/([0-9a-f]{32})\/?$/);
-    if (studyDetail) return handlePublicStudyDetail(studyDetail[1], env);
-    if (p === '/api/v1/evolution/proposals') return handlePublicEvolution(url, env);
+    if (studyDetail) return counted('get_study', handlePublicStudyDetail(studyDetail[1], env));
+    if (p === '/api/v1/evolution/proposals') return counted('list_proposals', handlePublicEvolution(url, env));
     if (p === '/api/v1/research/benchmarks') return handlePublicBenchmarks();
-    if (p === '/api/v1/consult') return handleConsult(url, env);
+    if (p === '/api/v1/consult') return counted('consult', handleConsult(url, env));
     return apiError(404, 'not_found', 'Unknown API route.');
   }
 

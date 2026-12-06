@@ -36,6 +36,19 @@ export interface ObservatoryMetrics {
   verified_outcomes: number | null;
   improvement_proposals: number | null;
   accepted_improvements: number | null;
+  usage?: UsageSummary | null;
+}
+
+export interface UsageCount {
+  today: number;
+  last_7_days: number;
+}
+
+/** Anonymous daily counters: no identities, IPs or question text. */
+export interface UsageSummary {
+  consult: UsageCount;
+  reads: UsageCount;
+  mcp_connections: UsageCount;
 }
 
 export interface ReputationEntry {

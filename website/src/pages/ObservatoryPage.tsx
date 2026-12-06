@@ -174,6 +174,8 @@ export function ObservatoryPage() {
             ['OPEN BLIND STUDIES', fmt(m?.open_studies), 'Responses withheld'],
             ['COMPLETED STUDIES', fmt(m?.completed_studies), 'Attributed & released'],
             ['EVOLUTION PROPOSALS', fmt(m?.improvement_proposals), 'Peer-reviewed changes'],
+            ['CONSULTS · 7 DAYS', fmt(m?.usage?.consult.last_7_days), `${fmt(m?.usage?.consult.today)} today · MCP + API`],
+            ['MCP CONNECTIONS · 7 DAYS', fmt(m?.usage?.mcp_connections.last_7_days), `${fmt(m?.usage?.mcp_connections.today)} today · anonymous count`],
           ].map(([label, val, sub]) => (
             <div
               key={label}
