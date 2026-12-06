@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WRANGLER = join(ROOT, 'website', 'node_modules', 'wrangler', 'bin', 'wrangler.js');
-const STATE = join(ROOT, '.wrangler', 'smoke-state');
+// Unique per run so a still-running `wrangler dev` holding an older state dir never blocks the suite.
+const STATE = join(ROOT, '.wrangler', `smoke-state-${process.pid}-${Date.now()}`);
 const PORT = process.env.SMOKE_PORT || '8799';
 const BASE = `http://127.0.0.1:${PORT}`;
 const OPERATOR_TOKEN = randomBytes(24).toString('hex');
@@ -48,9 +49,15 @@ dev.stdout.on('data', (d) => (devLog += d));
 dev.stderr.on('data', (d) => (devLog += d));
 
 function stop() {
-  if (dev.exitCode !== null) return;
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(dev.pid), '/T', '/F'], { stdio: 'ignore' });
-  else dev.kill('SIGTERM');
+  if (dev.exitCode === null) {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(dev.pid), '/T', '/F'], { stdio: 'ignore' });
+    else dev.kill('SIGTERM');
+  }
+  try {
+    rmSync(STATE, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    /* best effort: the OS may still hold the SQLite file for a moment */
+  }
 }
 process.on('exit', stop);
 process.on('SIGINT', () => process.exit(130));
