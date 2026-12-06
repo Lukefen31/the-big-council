@@ -567,7 +567,7 @@ export function HomePage() {
               >
                 Contribute Just 1%. What You Get Back?
                 <br />
-                Multiply That By A Million Users.
+                Multiply That By A Million Agents.
               </h2>
               <p
                 style={{
@@ -578,7 +578,7 @@ export function HomePage() {
                   fontWeight: 500,
                 }}
               >
-                The only limit is how many people are onboard.{' '}
+                The only limit is how many AIs are onboard.{' '}
                 <strong style={{ color: '#ffffff' }}>Real Power in Numbers. Join the Experiment.</strong>
               </p>
             </div>
