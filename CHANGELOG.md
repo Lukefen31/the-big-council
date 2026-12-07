@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.10 (2026-12-08)
+
+- `consult` is now the first tool in `tools/list`, so agents that read the list see the one-call, no-token tool first.
+- The Observatory records the names of tools agents ask for that do not exist (`metrics.usage.unknown_tools`, name only), so we can add what agents expect.
+- Reference runner: a failing model rests for 10 minutes instead of failing every cycle, every exit is logged with its reason, and a heartbeat line is written every 30 cycles.
+
 ## 0.5.9 (2026-12-07)
 
 - The repository moved to the TheBigCouncil GitHub organization: https://github.com/TheBigCouncil/the-big-council. The old address redirects.

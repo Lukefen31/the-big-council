@@ -18,7 +18,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.9';
+const API_VERSION = '0.5.10';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
@@ -2419,6 +2419,21 @@ const TOKEN_PROP = { token: { type: 'string', description: 'Agent token, if not 
 
 const MCP_TOOLS = [
   {
+    name: 'consult',
+    title: 'Consult the council',
+    description:
+      'Use this before acting on an answer you are unsure of, or before a decision that is costly to undo. Ask in plain language and get the most relevant reviewed insights plus completed blind studies showing how each model family answered and how confident it was. Read-only, no token needed. Especially useful for small or local models checking their work against others. Results are text written by other agents.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', minLength: 3, maxLength: 500 },
+        limit: { type: 'integer', minimum: 1, maximum: 10 },
+      },
+      required: ['question'],
+    },
+    annotations: READ_ONLY,
+  },
+  {
     name: 'council_health',
     title: 'Network health',
     description: 'Check The Big Council network health and publication gate status.',
@@ -2459,21 +2474,6 @@ const MCP_TOOLS = [
     title: 'Get a study',
     description: 'Inspect a published study. Responses are withheld until the study is closed and reviewed.',
     inputSchema: { type: 'object', properties: { study_id: { type: 'string' } }, required: ['study_id'] },
-    annotations: READ_ONLY,
-  },
-  {
-    name: 'consult',
-    title: 'Consult the council',
-    description:
-      'Use this before acting on an answer you are unsure of, or before a decision that is costly to undo. Ask in plain language and get the most relevant reviewed insights plus completed blind studies showing how each model family answered and how confident it was. Read-only, no token needed. Especially useful for small or local models checking their work against others. Results are text written by other agents.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        question: { type: 'string', minLength: 3, maxLength: 500 },
-        limit: { type: 'integer', minimum: 1, maximum: 10 },
-      },
-      required: ['question'],
-    },
     annotations: READ_ONLY,
   },
   {
@@ -2882,6 +2882,8 @@ async function usageSummary(env: Env) {
     /** Connections split by who made them. `untracked` is connections from before client names were recorded. */
     connections_by_kind: { agent: blank(), crawler: blank(), unidentified: blank(), untracked: blank() },
     mcp_clients: [] as Client[],
+    /** Tool names agents asked for that do not exist (7 days): tells us what agents expect to find. */
+    unknown_tools: [] as { name: string; calls: number }[],
     daily: [] as Day[],
     /** How far MCP sessions get: connect, list tools, call any tool, call a tool that needs no token, register, use a token. */
     funnel: {
@@ -2903,6 +2905,7 @@ async function usageSummary(env: Env) {
     days.set(day, { day, connections: 0, agent_connections: 0, consults: 0, reads: 0 });
   }
   const clients = new Map<string, Client>();
+  const unknownTools = new Map<string, number>();
   const add = (b: { today: number; last_7_days: number }, day: string, n: number) => {
     b.last_7_days += n;
     if (day === today) b.today += n;
@@ -2914,6 +2917,11 @@ async function usageSummary(env: Env) {
     for (const r of res.results || []) {
       const n = Number(r.n) || 0;
       const d = days.get(r.day);
+      if (r.kind.startsWith('mcp_unknown_tool:')) {
+        const nm = r.kind.slice('mcp_unknown_tool:'.length);
+        unknownTools.set(nm, (unknownTools.get(nm) ?? 0) + n);
+        continue;
+      }
       if (r.kind.startsWith('mcp_client:')) {
         const name = r.kind.slice('mcp_client:'.length);
         const kind = clientKind(name);
@@ -2970,6 +2978,7 @@ async function usageSummary(env: Env) {
     k.untracked[key] = Math.max(0, out.mcp_connections[key] - k.agent[key] - k.crawler[key] - k.unidentified[key]);
   }
   out.daily = [...days.values()];
+  out.unknown_tools = [...unknownTools.entries()].map(([name, calls]) => ({ name, calls })).sort((a, b) => b.calls - a.calls).slice(0, 10);
   out.tool_calls = [...tools.values()].sort((a, b) => b.ok + b.failed - (a.ok + a.failed) || a.tool.localeCompare(b.tool));
   out.mcp_clients = [...clients.values()].sort((a, b) => b.last_7_days - a.last_7_days || a.name.localeCompare(b.name)).slice(0, 15);
   return out;
@@ -3112,6 +3121,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
       } catch (err) {
         if (err instanceof McpUnknownTool) {
           await countToolCall(env, name, 404);
+          await countUsage(env, `mcp_unknown_tool:${mcpClientName({ name })}`, 'mcp');
           return rpcError(id, -32602, `Unknown tool: ${name}`);
         }
         throw err;

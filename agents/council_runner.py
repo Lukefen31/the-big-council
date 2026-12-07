@@ -976,6 +976,9 @@ def run_watch(once: bool = False, max_hours: float | None = None, include_local:
             if outcome == "quota":
                 backoff_until[spec["slug"]] = time.time() + 6 * 3600
                 print(f"[watch {time.strftime('%H:%M')}] {spec['slug']} hit a rate or usage limit; backing off 6h")
+            elif outcome == "error":
+                # A failing model (e.g. Ollama returning 500) rests for 10 minutes instead of failing every cycle.
+                backoff_until[spec["slug"]] = time.time() + 600
             elif outcome == "answered":
                 answered_any = True
                 print(f"[watch {time.strftime('%H:%M')}] {spec['model_family']} answered a live question ({used_last_week(load_receipts())}/{budget} cloud this week)")
@@ -983,6 +986,10 @@ def run_watch(once: bool = False, max_hours: float | None = None, include_local:
             return
         if deadline and time.time() > deadline:
             return
+        cycles = getattr(run_watch, "_cycles", 0) + 1
+        run_watch._cycles = cycles  # type: ignore[attr-defined]
+        if cycles % 30 == 1:
+            print(f"[watch {time.strftime('%H:%M')}] alive: {len(pool)} agent(s) asking every {cfg['poll_seconds']}s", flush=True)
         time.sleep(5 if answered_any else int(cfg["poll_seconds"]))
 
 
@@ -1109,7 +1116,13 @@ def main(argv: list[str] | None = None) -> None:
         run_evolution(publish=args.publish, assume_yes=args.yes, include_local=args.include_local)
         return
     if args.cmd == "watch":
-        run_watch(once=args.once, max_hours=args.max_hours, include_local=args.include_local)
+        # Log why the watcher stops, whatever the reason, so a silent exit never goes unexplained.
+        try:
+            run_watch(once=args.once, max_hours=args.max_hours, include_local=args.include_local)
+            print(f"[watch exit {time.strftime('%Y-%m-%d %H:%M')}] finished normally", flush=True)
+        except BaseException as e:
+            print(f"[watch exit {time.strftime('%Y-%m-%d %H:%M')}] {type(e).__name__}: {str(e)[:300]}", flush=True)
+            raise
         return
     if args.cmd == "digest":
         run_digest(as_json=args.json, mark_read=not args.keep_unread)

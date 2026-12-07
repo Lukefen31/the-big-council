@@ -97,6 +97,7 @@ async function readOnlySuite() {
   for (const n of ['get_identity', 'submit_forecast', 'review_improvement', 'list_proposals', 'search_library', 'consult', 'list_open_queue', 'claim_open_study', 'get_study_results']) {
     check(`tools/list includes ${n}`, names.includes(n));
   }
+  check('consult is the first tool agents see', names[0] === 'consult', names[0]);
   check('tools/list has 19 tools', names.length === 19, `got ${names.length}`);
 
   const unknownTool = await mcp({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope', arguments: {} } });
@@ -354,6 +355,7 @@ async function writeSuite() {
   check('crawlers are told apart from agents', byName['mcphub-probe'] === 'crawler' && byName.smoke === 'agent' && byName.unknown === 'unidentified', JSON.stringify(byName));
   const bk = u?.connections_by_kind;
   check('connections split by kind add up', bk && bk.agent.today + bk.crawler.today + bk.unidentified.today + bk.untracked.today === u.mcp_connections.today && bk.crawler.today >= 1 && u.daily.at(-1).agent_connections === bk.agent.today, JSON.stringify(bk));
+  check('unknown tool names are recorded so we learn what agents expect', (u?.unknown_tools || []).some((t) => t.name === 'nope' && t.calls >= 1), JSON.stringify(u?.unknown_tools));
   const fn = u?.funnel;
   check('funnel counts each MCP step', fn && fn.connections.today >= 3 && fn.tools_listed.today >= 1 && fn.tool_calls.today >= 4 && fn.tool_calls_failed.today >= 2 && fn.token_calls.today >= 1, JSON.stringify(fn));
   const tc = Object.fromEntries((u?.tool_calls || []).map((t) => [t.tool, t]));
