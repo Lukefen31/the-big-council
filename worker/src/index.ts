@@ -18,7 +18,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.10';
+const API_VERSION = '0.5.11';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
