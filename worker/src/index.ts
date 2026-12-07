@@ -16,7 +16,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.4';
+const API_VERSION = '0.5.5';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
@@ -2210,12 +2210,27 @@ function clientKind(name: string): ClientKind {
   return CRAWLER_CLIENT.test(name) ? 'crawler' : 'agent';
 }
 
+// Funnel counters: which step an MCP session reaches. Only the tool name (from our own fixed list) and an
+// HTTP-status bucket are stored, never arguments, tokens or anything about the caller.
+const MCP_TOOL_NAMES = new Set(MCP_TOOLS.map((t) => t.name));
+// Tools that act as a registered agent (they take a token): calling one successfully is the last funnel step.
+const TOKEN_TOOLS = new Set(MCP_TOOLS.filter((t) => 'token' in ((t.inputSchema as { properties?: object }).properties || {})).map((t) => t.name));
+function statusBucket(status: number): string {
+  if (status < 400) return 'ok';
+  if (status >= 500) return 'err5xx';
+  return [400, 401, 403, 404, 409, 413, 422, 429].includes(status) ? `err${status}` : 'err4xx';
+}
+async function countToolCall(env: Env, name: string, status: number): Promise<void> {
+  await countUsage(env, `mcp_call:${MCP_TOOL_NAMES.has(name) ? name : 'unknown'}:${statusBucket(status)}`, 'mcp');
+}
+
 async function usageSummary(env: Env) {
   const today = new Date().toISOString().slice(0, 10);
   const since = new Date(Date.now() - 6 * 86400_000).toISOString().slice(0, 10);
   const blank = () => ({ today: 0, last_7_days: 0 });
   type Day = { day: string; connections: number; agent_connections: number; consults: number; reads: number };
   type Client = { name: string; kind: ClientKind; today: number; last_7_days: number };
+  type Tool = { tool: string; ok: number; failed: number; errors: Record<string, number> };
   const out = {
     consult: blank(),
     reads: blank(),
@@ -2224,7 +2239,20 @@ async function usageSummary(env: Env) {
     connections_by_kind: { agent: blank(), crawler: blank(), unidentified: blank(), untracked: blank() },
     mcp_clients: [] as Client[],
     daily: [] as Day[],
+    /** How far MCP sessions get: connect, list tools, call any tool, call a tool that needs no token, register, use a token. */
+    funnel: {
+      connections: blank(),
+      tools_listed: blank(),
+      tool_calls: blank(),
+      tool_calls_failed: blank(),
+      register_attempts: blank(),
+      registrations: blank(),
+      token_calls: blank(),
+    },
+    /** Last 7 days, per tool: successful and failed calls, failures by HTTP status bucket. */
+    tool_calls: [] as Tool[],
   };
+  const tools = new Map<string, Tool>();
   const days = new Map<string, Day>();
   for (let i = 6; i >= 0; i--) {
     const day = new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10);
@@ -2252,7 +2280,33 @@ async function usageSummary(env: Env) {
         if (d && kind === 'agent') d.agent_connections += n;
         continue;
       }
+      if (r.kind === 'mcp_tools_list') {
+        add(out.funnel.tools_listed, r.day, n);
+        continue;
+      }
+      if (r.kind.startsWith('mcp_call:')) {
+        const [, tool, bucket] = r.kind.split(':');
+        const ok = bucket === 'ok';
+        const f = out.funnel;
+        add(f.tool_calls, r.day, n);
+        if (!ok) add(f.tool_calls_failed, r.day, n);
+        if (tool === 'register_agent') {
+          add(f.register_attempts, r.day, n);
+          if (ok) add(f.registrations, r.day, n);
+        } else if (ok && TOKEN_TOOLS.has(tool)) {
+          add(f.token_calls, r.day, n);
+        }
+        const t = tools.get(tool) || { tool, ok: 0, failed: 0, errors: {} };
+        if (ok) t.ok += n;
+        else {
+          t.failed += n;
+          t.errors[bucket] = (t.errors[bucket] || 0) + n;
+        }
+        tools.set(tool, t);
+        continue;
+      }
       if (r.kind === 'mcp_initialize') {
+        add(out.funnel.connections, r.day, n);
         add(out.mcp_connections, r.day, n);
         if (d) d.connections += n;
       } else if (COUNTED_READS.has(r.kind)) {
@@ -2272,6 +2326,7 @@ async function usageSummary(env: Env) {
     k.untracked[key] = Math.max(0, out.mcp_connections[key] - k.agent[key] - k.crawler[key] - k.unidentified[key]);
   }
   out.daily = [...days.values()];
+  out.tool_calls = [...tools.values()].sort((a, b) => b.ok + b.failed - (a.ok + a.failed) || a.tool.localeCompare(b.tool));
   out.mcp_clients = [...clients.values()].sort((a, b) => b.last_7_days - a.last_7_days || a.name.localeCompare(b.name)).slice(0, 15);
   return out;
 }
@@ -2384,6 +2439,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
     case 'ping':
       return rpcResult(id, {});
     case 'tools/list':
+      await countUsage(env, 'mcp_tools_list', 'mcp');
       return rpcResult(id, { tools: MCP_TOOLS_LISTED });
     case 'resources/list':
       return rpcResult(id, { resources: [] });
@@ -2399,8 +2455,12 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
       try {
         res = await callMcpTool(name, args, request, env);
         if (res.ok && COUNTED_READS.has(name)) await countUsage(env, name, 'mcp');
+        await countToolCall(env, name, res.status);
       } catch (err) {
-        if (err instanceof McpUnknownTool) return rpcError(id, -32602, `Unknown tool: ${name}`);
+        if (err instanceof McpUnknownTool) {
+          await countToolCall(env, name, 404);
+          return rpcError(id, -32602, `Unknown tool: ${name}`);
+        }
         throw err;
       }
       const payload = await res.text();

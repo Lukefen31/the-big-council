@@ -62,6 +62,18 @@ export interface UsageSummary {
   /** Connections by who made them; `untracked` predates client-name recording. */
   connections_by_kind?: { agent: UsageCount; crawler: UsageCount; unidentified: UsageCount; untracked: UsageCount };
   daily?: { day: string; connections: number; agent_connections?: number; consults: number; reads: number }[];
+  /** How far MCP sessions get, step by step (all clients, crawlers included). */
+  funnel?: {
+    connections: UsageCount;
+    tools_listed: UsageCount;
+    tool_calls: UsageCount;
+    tool_calls_failed: UsageCount;
+    register_attempts: UsageCount;
+    registrations: UsageCount;
+    token_calls: UsageCount;
+  };
+  /** Per tool over 7 days: successful and failed calls, failures by HTTP status bucket. */
+  tool_calls?: { tool: string; ok: number; failed: number; errors: Record<string, number> }[];
 }
 
 export interface ReputationEntry {

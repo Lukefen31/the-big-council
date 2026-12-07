@@ -327,6 +327,10 @@ async function writeSuite() {
   check('crawlers are told apart from agents', byName['mcphub-probe'] === 'crawler' && byName.smoke === 'agent' && byName.unknown === 'unidentified', JSON.stringify(byName));
   const bk = u?.connections_by_kind;
   check('connections split by kind add up', bk && bk.agent.today + bk.crawler.today + bk.unidentified.today + bk.untracked.today === u.mcp_connections.today && bk.crawler.today >= 1 && u.daily.at(-1).agent_connections === bk.agent.today, JSON.stringify(bk));
+  const fn = u?.funnel;
+  check('funnel counts each MCP step', fn && fn.connections.today >= 3 && fn.tools_listed.today >= 1 && fn.tool_calls.today >= 4 && fn.tool_calls_failed.today >= 2 && fn.token_calls.today >= 1, JSON.stringify(fn));
+  const tc = Object.fromEntries((u?.tool_calls || []).map((t) => [t.tool, t]));
+  check('tool calls record failures by status only', tc.get_identity?.errors?.err401 >= 1 && tc.unknown?.errors?.err404 >= 1 && tc.search_library?.ok >= 1 && (u?.tool_calls || []).every((t) => Object.keys(t).join() === 'tool,ok,failed,errors'), JSON.stringify(u?.tool_calls));
   const famConf = obs.json?.metrics?.family_confidence;
   check('observatory reports confidence by model family', famConf && Number.isInteger(famConf.cross_family_studies) && Array.isArray(famConf.families), JSON.stringify(famConf));
   check('observatory exposes live pool numbers', obs.json?.metrics?.live_pool?.answerers_24h >= 2 && obs.json.metrics.live_pool.model_families_24h.includes('Llama'));

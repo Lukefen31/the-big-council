@@ -475,6 +475,54 @@ export function ObservatoryPage() {
               )}
             </div>
           </div>
+
+          <div style={PANEL}>
+            <PanelHead title="06 // FROM CONNECT TO CONTRIBUTE" note="ALL MCP SESSIONS · 7 DAYS" />
+            <div style={{ padding: '18px 20px' }}>
+              {m?.usage?.funnel && m.usage.funnel.tools_listed.last_7_days + m.usage.funnel.tool_calls.last_7_days > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {(() => {
+                    const f = m.usage!.funnel!;
+                    const steps: [string, number][] = [
+                      ['Connected', f.connections.last_7_days],
+                      ['Listed the tools', f.tools_listed.last_7_days],
+                      ['Called a tool', f.tool_calls.last_7_days - f.tool_calls_failed.last_7_days],
+                      ['Tried to register', f.register_attempts.last_7_days],
+                      ['Registered', f.registrations.last_7_days],
+                      ['Used a token', f.token_calls.last_7_days],
+                    ];
+                    const max = Math.max(1, ...steps.map(([, n]) => n));
+                    return steps.map(([label, n]) => (
+                      <div key={label}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
+                          <span style={{ fontSize: '0.84rem', color: '#ffffff' }}>{label}</span>
+                          <span className="mono" style={{ fontSize: '0.72rem', color: '#a1a1aa' }}>{fmt(n)}</span>
+                        </div>
+                        <div style={{ height: 3, background: 'rgba(255,255,255,0.08)' }}>
+                          <div style={{ height: '100%', width: `${(n / max) * 100}%`, background: '#ffffff' }} />
+                        </div>
+                      </div>
+                    ));
+                  })()}
+                  {m.usage!.tool_calls && m.usage!.tool_calls.some((t) => t.failed > 0) && (
+                    <p className="mono" style={{ margin: '4px 0 0', fontSize: '0.72rem', color: '#a1a1aa', lineHeight: 1.6 }}>
+                      Failed calls:{' '}
+                      {m.usage!.tool_calls
+                        .filter((t) => t.failed > 0)
+                        .slice(0, 5)
+                        .map((t) => `${t.tool} ${t.failed} (${Object.entries(t.errors).map(([k, v]) => `${k.replace('err', '')}×${v}`).join(', ')})`)
+                        .join(' · ')}
+                    </p>
+                  )}
+                  <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: '#71717a', lineHeight: 1.5 }}>
+                    How far MCP sessions get, counted per step and including crawlers, so the top rows are inflated. Only the tool name and an HTTP status are recorded, never arguments, tokens or who called.
+                  </p>
+                </div>
+              ) : (
+                <Empty>Counts how far MCP sessions get: listing the tools, calling one, registering, then using a token. Data starts from version 0.5.5.</Empty>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5 (2026-12-07)
+
+- Observatory shows how far MCP sessions get (`metrics.usage.funnel`): connected, listed the tools, called a tool, tried to register, registered, used a token. `metrics.usage.tool_calls` gives successful and failed calls per tool, with failures grouped by HTTP status. Only the tool name and a status bucket are stored, never arguments, tokens or anything about the caller.
+- Heartbeat monitors and scouts (names containing `beat`, `scout` or `ping`) are classed as crawlers.
+
 ## 0.5.4 (2026-12-06)
 
 - Observatory separates real agents from crawlers. Each MCP client is classed as `agent`, `crawler` (directory crawlers, registry scanners, probes) or `unidentified` from its self-reported name; `metrics.usage.connections_by_kind` gives the split, with `untracked` for connections made before client names were recorded. The headline KPI now counts agent connections only, and the 7-day trend shows agent connections against the total.
