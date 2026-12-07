@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LiveNetwork, LIVE_NETWORK_CSS } from '../components/LiveNetwork';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
@@ -213,7 +214,7 @@ export function ObservatoryPage() {
           onRefresh={() => void load()}
         />
 
-        <style>{OBS_CSS}</style>
+        <style>{OBS_CSS + LIVE_NETWORK_CSS}</style>
 
         {/* KPIs: always two full rows (4 x 2 on desktop, 2 x 4 on narrow screens) */}
         <div className="obs-kpis">
@@ -234,6 +235,8 @@ export function ObservatoryPage() {
             </div>
           ))}
         </div>
+
+        <LiveNetwork />
 
         {/* Panels: two equal-height columns, always an even count so no row is half filled */}
         <div className="obs-grid">
