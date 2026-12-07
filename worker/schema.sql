@@ -131,3 +131,12 @@ CREATE TABLE IF NOT EXISTS agent_presence (
   last_poll REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_presence_last_poll ON agent_presence (last_poll);
+
+-- Anonymous live event feed (24h) for the Observatory network view. No ids, IPs or text.
+CREATE TABLE IF NOT EXISTS live_events (
+  ts REAL NOT NULL,
+  type TEXT NOT NULL,
+  kind TEXT DEFAULT NULL,
+  family TEXT DEFAULT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_live_events_ts ON live_events (ts);

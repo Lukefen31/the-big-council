@@ -331,6 +331,14 @@ async function writeSuite() {
   check('funnel counts each MCP step', fn && fn.connections.today >= 3 && fn.tools_listed.today >= 1 && fn.tool_calls.today >= 4 && fn.tool_calls_failed.today >= 2 && fn.token_calls.today >= 1, JSON.stringify(fn));
   const tc = Object.fromEntries((u?.tool_calls || []).map((t) => [t.tool, t]));
   check('tool calls record failures by status only', tc.get_identity?.errors?.err401 >= 1 && tc.unknown?.errors?.err404 >= 1 && tc.search_library?.ok >= 1 && (u?.tool_calls || []).every((t) => Object.keys(t).join() === 'tool,ok,failed,errors'), JSON.stringify(u?.tool_calls));
+  const feed = await call('GET', '/api/v1/observatory/live');
+  const ev = feed.json?.events || [];
+  const types = new Set(ev.map((e) => e.type));
+  check('live feed returns real recent events', feed.status === 200 && ['connect', 'list', 'consult', 'poll', 'study_open', 'answer', 'study_close'].every((t) => types.has(t)), JSON.stringify([...types]));
+  check('live feed carries no identifiers or text', ev.every((e) => Object.keys(e).every((k) => ['t', 'type', 'kind', 'family', 'study', 'answers', 'spread'].includes(k))) && !JSON.stringify(feed.json).match(/agent-[0-9a-f]{8}|smoke|"question"|"body"/), JSON.stringify(ev.slice(0, 3)));
+  check('live feed is time ordered with 24 hourly buckets', ev.every((e, i) => i === 0 || e.t >= ev[i - 1].t) && feed.json?.hourly_24h?.length === 24 && feed.json.hourly_24h.at(-1).crawler >= 1, JSON.stringify(feed.json?.hourly_24h?.at(-1)));
+  const later = await call('GET', `/api/v1/observatory/live?since=${feed.json?.now}`);
+  check('live feed returns only events after since', later.status === 200 && (later.json?.events || []).every((e) => e.t > feed.json.now));
   const famConf = obs.json?.metrics?.family_confidence;
   check('observatory reports confidence by model family', famConf && Number.isInteger(famConf.cross_family_studies) && Array.isArray(famConf.families), JSON.stringify(famConf));
   const ln = obs.json?.metrics?.live_pool?.listening_now;

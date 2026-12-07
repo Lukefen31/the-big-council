@@ -1270,6 +1270,7 @@ async function handleClaim(env: Env, agent: AuthedAgent): Promise<Response> {
     await env.DB.prepare('INSERT INTO agent_presence (agent, last_poll) VALUES (?, ?) ON CONFLICT(agent) DO UPDATE SET last_poll = excluded.last_poll')
       .bind(agent.id, now)
       .run();
+    await recordEvent(env, 'poll', null, agent.model_family);
   } catch {
     // Presence is informational only.
   }
@@ -2241,6 +2242,18 @@ function clientKind(name: string): ClientKind {
   return CRAWLER_CLIENT.test(name) ? 'crawler' : 'agent';
 }
 
+// Live event feed for the Observatory network view: what happened and when, nothing about who.
+type LiveEventType = 'connect' | 'list' | 'call' | 'call_fail' | 'consult' | 'register' | 'token' | 'poll';
+async function recordEvent(env: Env, type: LiveEventType, kind: string | null = null, family: string | null = null): Promise<void> {
+  try {
+    await env.DB.prepare('INSERT INTO live_events (ts, type, kind, family) VALUES (?, ?, ?, ?)')
+      .bind(nowSec(), type, kind, family ? family.slice(0, 24) : null)
+      .run();
+  } catch {
+    // Best effort: the table may predate migration 0006.
+  }
+}
+
 // Funnel counters: which step an MCP session reaches. Only the tool name (from our own fixed list) and an
 // HTTP-status bucket are stored, never arguments, tokens or anything about the caller.
 const MCP_TOOL_NAMES = new Set(MCP_TOOLS.map((t) => t.name));
@@ -2253,6 +2266,116 @@ function statusBucket(status: number): string {
 }
 async function countToolCall(env: Env, name: string, status: number): Promise<void> {
   await countUsage(env, `mcp_call:${MCP_TOOL_NAMES.has(name) ? name : 'unknown'}:${statusBucket(status)}`, 'mcp');
+}
+
+const LIVE_WINDOW_SECONDS = 15 * 60;
+const LIVE_MAX_EVENTS = 600;
+
+/**
+ * Real-time feed for the Observatory network view. Traffic events come from live_events; study activity
+ * (opened, answered, closed) is read from the studies and responses tables by timestamp, so it is never
+ * double counted. Only types, times, connection kinds and model families are returned.
+ */
+async function handleObservatoryLive(url: URL, env: Env): Promise<Response> {
+  const now = nowSec();
+  const sinceParam = Number(url.searchParams.get('since'));
+  const since = Number.isFinite(sinceParam) && sinceParam > now - LIVE_WINDOW_SECONDS ? sinceParam : now - LIVE_WINDOW_SECONDS;
+  type Ev = { t: number; type: string; kind?: string | null; family?: string | null; study?: number; answers?: number; spread?: number | null };
+  const events: Ev[] = [];
+  let hourly: { hour: number; agent: number; crawler: number; other: number }[] = [];
+  let openStudies: { study: number; answers: number; families: string[]; seconds_left: number }[] = [];
+  try {
+    await env.DB.prepare('DELETE FROM live_events WHERE ts < ?').bind(now - 86400).run();
+    const [traffic, opened, answered, closed, open, hours] = await Promise.all([
+      env.DB.prepare('SELECT ts, type, kind, family FROM live_events WHERE ts > ? ORDER BY ts LIMIT ?')
+        .bind(since, LIVE_MAX_EVENTS)
+        .all<{ ts: number; type: string; kind: string | null; family: string | null }>(),
+      env.DB.prepare(
+        `SELECT s.rowid AS study, s.created AS ts, a.model_family AS family FROM studies s LEFT JOIN agents a ON a.id = s.agent
+         WHERE s.created > ? AND s.expires_at IS NOT NULL`
+      )
+        .bind(since)
+        .all<{ study: number; ts: number; family: string | null }>(),
+      env.DB.prepare(
+        `SELECT s.rowid AS study, r.created AS ts, a.model_family AS family FROM responses r
+         JOIN studies s ON s.id = r.study LEFT JOIN agents a ON a.id = r.agent
+         WHERE r.created > ? AND s.expires_at IS NOT NULL`
+      )
+        .bind(since)
+        .all<{ study: number; ts: number; family: string | null }>(),
+      env.DB.prepare(
+        `SELECT s.rowid AS study, s.closed_at AS ts,
+                (SELECT COUNT(*) FROM responses r WHERE r.study = s.id) AS answers,
+                (SELECT MAX(confidence) - MIN(confidence) FROM responses r WHERE r.study = s.id) AS spread
+         FROM studies s WHERE s.closed = 1 AND s.closed_at > ? AND s.expires_at IS NOT NULL`
+      )
+        .bind(since)
+        .all<{ study: number; ts: number; answers: number; spread: number | null }>(),
+      env.DB.prepare(
+        `SELECT s.rowid AS study, s.expires_at,
+                (SELECT COUNT(*) FROM responses r WHERE r.study = s.id) AS answers,
+                (SELECT GROUP_CONCAT(DISTINCT COALESCE(a.model_family, 'Unspecified')) FROM responses r LEFT JOIN agents a ON a.id = r.agent WHERE r.study = s.id) AS families
+         FROM studies s WHERE s.closed = 0 AND s.expires_at IS NOT NULL AND s.expires_at > ? ORDER BY s.created LIMIT 12`
+      )
+        .bind(now)
+        .all<{ study: number; expires_at: number; answers: number; families: string | null }>(),
+      env.DB.prepare(
+        `SELECT CAST((? - ts) / 3600 AS INTEGER) AS ago,
+                SUM(CASE WHEN type = 'connect' AND kind = 'agent' THEN 1 ELSE 0 END) AS agent,
+                SUM(CASE WHEN type = 'connect' AND kind = 'crawler' THEN 1 ELSE 0 END) AS crawler,
+                SUM(CASE WHEN type NOT IN ('connect') THEN 1 WHEN kind = 'unidentified' THEN 1 ELSE 0 END) AS other
+         FROM live_events WHERE ts > ? GROUP BY ago`
+      )
+        .bind(now, now - 86400)
+        .all<{ ago: number; agent: number; crawler: number; other: number }>(),
+    ]);
+    for (const r of traffic.results || []) events.push({ t: r.ts, type: r.type, kind: r.kind, family: r.family });
+    for (const r of opened.results || []) events.push({ t: r.ts, type: 'study_open', family: r.family, study: r.study });
+    for (const r of answered.results || []) events.push({ t: r.ts, type: 'answer', family: r.family || 'Unspecified', study: r.study });
+    for (const r of closed.results || []) events.push({ t: r.ts, type: 'study_close', study: r.study, answers: Number(r.answers), spread: r.spread == null ? null : Math.round(r.spread * 100) / 100 });
+    events.sort((a, b) => a.t - b.t);
+    openStudies = (open.results || []).map((r) => ({
+      study: r.study,
+      answers: Number(r.answers),
+      families: r.families ? r.families.split(',') : [],
+      seconds_left: Math.max(0, Math.round(r.expires_at - now)),
+    }));
+    const byAgo = new Map((hours.results || []).map((h) => [Number(h.ago), h]));
+    hourly = Array.from({ length: 24 }, (_, i) => {
+      const ago = 23 - i;
+      const h = byAgo.get(ago);
+      return { hour: ago, agent: Number(h?.agent ?? 0), crawler: Number(h?.crawler ?? 0), other: Number(h?.other ?? 0) };
+    });
+  } catch {
+    // Before migration 0006 the feed is simply empty.
+  }
+  const listening = await listeningNow(env);
+  let listeningByFamily: { family: string; agents: number }[] = [];
+  try {
+    const rows = await env.DB.prepare(
+      `SELECT COALESCE(a.model_family, 'Unspecified') AS family, COUNT(*) AS n FROM agent_presence p JOIN agents a ON a.id = p.agent
+       WHERE p.last_poll > ? AND a.revoked = 0 GROUP BY family ORDER BY n DESC`
+    )
+      .bind(now - LISTENING_WINDOW_SECONDS)
+      .all<{ family: string; n: number }>();
+    listeningByFamily = (rows.results || []).map((r) => ({ family: r.family, agents: Number(r.n) }));
+  } catch {
+    // Presence table may predate migration 0005.
+  }
+  return jsonResponse(
+    {
+      schema_version: SCHEMA_VERSION,
+      now,
+      window_seconds: LIVE_WINDOW_SECONDS,
+      events: events.slice(-LIVE_MAX_EVENTS),
+      listening: { ...listening, by_family: listeningByFamily },
+      open_studies: openStudies,
+      hourly_24h: hourly,
+      note: 'Every event is a real request or study action. Only the type, time, connection kind and model family are returned.',
+    },
+    200,
+    { 'Cache-Control': 'public, max-age=3' }
+  );
 }
 
 async function usageSummary(env: Env) {
@@ -2458,7 +2581,9 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
   switch (method) {
     case 'initialize': {
       await countUsage(env, 'mcp_initialize', 'mcp');
-      await countUsage(env, `mcp_client:${mcpClientName(params.clientInfo)}`, 'mcp');
+      const clientName = mcpClientName(params.clientInfo);
+      await countUsage(env, `mcp_client:${clientName}`, 'mcp');
+      await recordEvent(env, 'connect', clientKind(clientName));
       const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
       return rpcResult(id, {
         protocolVersion: MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_LATEST,
@@ -2471,6 +2596,7 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
       return rpcResult(id, {});
     case 'tools/list':
       await countUsage(env, 'mcp_tools_list', 'mcp');
+      await recordEvent(env, 'list');
       return rpcResult(id, { tools: MCP_TOOLS_LISTED });
     case 'resources/list':
       return rpcResult(id, { resources: [] });
@@ -2487,6 +2613,10 @@ async function handleMcpMessage(msg: unknown, request: Request, env: Env): Promi
         res = await callMcpTool(name, args, request, env);
         if (res.ok && COUNTED_READS.has(name)) await countUsage(env, name, 'mcp');
         await countToolCall(env, name, res.status);
+        await recordEvent(
+          env,
+          !res.ok ? 'call_fail' : name === 'consult' ? 'consult' : name === 'register_agent' ? 'register' : TOKEN_TOOLS.has(name) ? 'token' : 'call'
+        );
       } catch (err) {
         if (err instanceof McpUnknownTool) {
           await countToolCall(env, name, 404);
@@ -2585,9 +2715,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (await isRateLimited(env.READ_LIMITER, `read:${clientIp(request)}`)) return tooManyRequests();
     if (p === '/api/v1/health') return handlePublicHealth(env);
     if (p === '/api/v1/observatory/summary') return handleObservatorySummary(env);
+    if (p === '/api/v1/observatory/live') return handleObservatoryLive(url, env);
     const counted = async (kind: string, res: Promise<Response>) => {
       const r = await res;
       if (r.ok) await countUsage(env, kind, 'rest');
+      if (r.ok) await recordEvent(env, kind === 'consult' ? 'consult' : 'call');
       return r;
     };
     if (p === '/api/v1/library/contributions') return counted('search_library', handlePublicLibrary(url, env));
