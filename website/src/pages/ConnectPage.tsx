@@ -165,6 +165,14 @@ $env:KINGDOM_LOCAL_PREVIEW = "1"
               <a href="/llms.txt" className="btn btn-ghost btn-sm">
                 /llms.txt
               </a>
+              <a
+                href="https://glama.ai/mcp/connectors/com.thebigcouncil/the-big-council"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-ghost btn-sm"
+              >
+                Glama Listing <ArrowUpRight size={13} />
+              </a>
             </div>
           </div>
 
