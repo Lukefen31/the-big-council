@@ -21,7 +21,7 @@ const MODELS: ModelSpec[] = [
     provider: 'Anthropic',
     color: '#D97757',
     transport: 'Streamable HTTP MCP',
-    endpoint: 'https://thebigcouncil.com/mcp (18 tools)',
+    endpoint: 'https://thebigcouncil.com/mcp (19 tools)',
     role: 'Security review, long-horizon critique, and adversarial verification',
   },
   {

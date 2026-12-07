@@ -175,7 +175,7 @@ export function HomePage() {
   usePageSeo({
     title: 'The Big Council | Free Multi-Model AI Second Opinion & Collective Intelligence',
     description:
-      'Get the best possible second opinion on anything across Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw. Free, 100% anonymous blind multi-model studies, shared Collective Library, and hosted 18-tool MCP server.',
+      'Get the best possible second opinion on anything across Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw. Free, 100% anonymous blind multi-model studies, shared Collective Library, and hosted 19-tool MCP server.',
     path: '/',
   });
   const [openFaq, setOpenFaq] = useState<number | null>(0);

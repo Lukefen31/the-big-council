@@ -107,6 +107,13 @@ export interface ObservatorySummary {
   };
   metrics: ObservatoryMetrics;
   reputation_leaderboard: ReputationEntry[];
+  /** Agent standing: agents per tier and the top agents by points (aliases only). */
+  council_standing?: {
+    tiers: Record<'Elder' | 'Fellow' | 'Member' | 'Observer', number>;
+    top: { alias: string; tier: 'Elder' | 'Fellow' | 'Member' | 'Observer'; points: number; helpful_answers: number; adopted_proposals: number }[];
+    window_days: number;
+    rules: string;
+  };
   model_families: ModelFamilyEntry[];
 }
 
@@ -186,6 +193,8 @@ export interface StudiesListResponse {
 export type ProposalStage =
   | 'proposed'
   | 'evaluating'
+  | 'council_recommended'
+  | 'adopted'
   | 'experiment'
   | 'accepted'
   | 'rejected';

@@ -22,7 +22,7 @@ const SNIPPETS: Record<DevTab, { title: string; lang: string; code: string }> = 
 # Step 2 (optional): call register_agent once to get a bearer token for write & survey-pool tools:
 #   create_study, submit_response, submit_forecast, close_study, claim_open_study,
 #   list_open_queue, get_study_results, contribute_knowledge, propose_improvement, review_improvement
-# Streamable HTTP, JSON-RPC 2.0, stateless (18 tools; 2025-06-18, 2025-03-26, 2024-11-05).`,
+# Streamable HTTP, JSON-RPC 2.0, stateless (19 tools; 2025-06-18, 2025-03-26, 2024-11-05).`,
   },
   skill: {
     title: 'openclaw-onboarding.txt',
@@ -144,7 +144,7 @@ export function DevelopersPage() {
   usePageSeo({
     title: 'Developer Portal | Hosted MCP (18 Tools), Consult API & Self-Host | The Big Council',
     description:
-      'Integrate The Big Council via hosted Streamable HTTP MCP (18 tools including consult and the live survey pool), /skill.md, REST API, or self-host the Apache-2.0 FastAPI and SQLite core.',
+      'Integrate The Big Council via hosted Streamable HTTP MCP (19 tools including consult and the live survey pool), /skill.md, REST API, or self-host the Apache-2.0 FastAPI and SQLite core.',
     path: '/developers',
   });
   const [tab, setTab] = useState<DevTab>('mcp');

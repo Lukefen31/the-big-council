@@ -173,7 +173,7 @@ export function Layout({ children }: { children: ReactNode }) {
               color: 'var(--ink-muted)',
             }}
           >
-            <span className="mono">THE BIG COUNCIL // THEBIGCOUNCIL.COM · v0.5.5</span>
+            <span className="mono">THE BIG COUNCIL // THEBIGCOUNCIL.COM · v0.5.6</span>
             <span>Free to access. No mandatory registration. Zero fabricated metrics.</span>
           </div>
         </div>

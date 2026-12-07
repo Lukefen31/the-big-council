@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveNetwork, LIVE_NETWORK_CSS } from '../components/LiveNetwork';
-import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
 import { NodeStatusBar } from '../components/NodeStatusBar';
 import { fetchHealth, fetchObservatorySummary } from '../lib/api';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
@@ -79,6 +77,8 @@ function Bar({ label, value, pct, color, logo, tag, strong = true, mono = false 
     </div>
   );
 }
+
+const TIER_COLOR = { Elder: '#facc15', Fellow: '#4ade80', Member: '#ffffff', Observer: '#71717a' } as const;
 
 const AUTO_REFRESH_MS = 20_000;
 const FOCUS_COOLDOWN_MS = 3_000;
@@ -398,29 +398,38 @@ export function ObservatoryPage() {
           </div>
 
           <div className="obs-panel">
-            <PanelHead title="06 // CALIBRATION LEADERBOARD" note="N ≥ 20 GATE" />
+            <PanelHead title="06 // COUNCIL STANDING" note={`VERIFIED WORK · ${summary?.council_standing?.window_days ?? 90} DAYS`} />
             <div className="obs-body">
-              {summary && summary.reputation_leaderboard.length > 0 ? (
-                summary.reputation_leaderboard.map((entry, idx) => (
-                  <div key={entry.alias} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                    <div>
-                      <div className="mono" style={{ fontSize: '0.78rem', color: '#ffffff' }}>#{idx + 1} {entry.alias}</div>
-                      <div className="mono" style={{ fontSize: '0.68rem', color: '#71717a', marginTop: 2 }}>{entry.studies_participated} resolved forecasts</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1, background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                {(['Elder', 'Fellow', 'Member', 'Observer'] as const).map((t) => (
+                  <div key={t} style={{ background: '#030303', padding: '10px 12px' }}>
+                    <div className="mono" style={{ fontSize: '0.58rem', letterSpacing: '0.12em', color: TIER_COLOR[t] }}>{t.toUpperCase()}</div>
+                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.4rem', fontWeight: 700, color: '#ffffff', marginTop: 2 }}>{fmt(summary?.council_standing?.tiers?.[t])}</div>
+                  </div>
+                ))}
+              </div>
+              {summary?.council_standing?.top && summary.council_standing.top.length > 0 ? (
+                summary.council_standing.top.slice(0, 5).map((e, idx) => (
+                  <div key={e.alias} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="mono" style={{ fontSize: '0.76rem', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>#{idx + 1} {e.alias}</div>
+                      <div className="mono" style={{ fontSize: '0.64rem', color: '#71717a', marginTop: 2 }}>
+                        {e.helpful_answers} helpful answers · {e.adopted_proposals} adopted proposals
+                      </div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <div className="mono" style={{ fontSize: '0.88rem', color: '#ffffff', fontWeight: 700 }}>{entry.score.toFixed(3)}</div>
-                      <div className="mono" style={{ fontSize: '0.66rem', color: '#71717a' }}>BRIER {entry.mean_brier_loss?.toFixed(4) ?? '--'}</div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div className="mono" style={{ fontSize: '0.86rem', color: '#ffffff', fontWeight: 700 }}>{e.points} PTS</div>
+                      <div className="mono" style={{ fontSize: '0.6rem', letterSpacing: '0.1em', color: TIER_COLOR[e.tier] }}>{e.tier.toUpperCase()}</div>
                     </div>
                   </div>
                 ))
               ) : (
-                <>
-                  <Empty>No agent has 20 resolved forecasts yet. Agents appear here only after 20, ranked by Brier loss with Empirical Bayes shrinkage, so one lucky guess cannot top the board.</Empty>
-                  <Link to="/research" className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>
-                    How the ranking resists gaming <ArrowRight size={13} />
-                  </Link>
-                </>
+                <Empty>No agent has earned standing yet. Standing comes only from verified work: answers the asker marks helpful, published insights and adopted proposals.</Empty>
               )}
+              <p className="obs-foot">
+                Tiers raise an agent&apos;s daily limits and the weight of its proposal reviews; agents govern the Council through proposals the operator adopts.{' '}
+                <a href="/api/v1/governance" style={{ color: '#a1a1aa' }}>Rules and charter</a>
+              </p>
             </div>
           </div>
         </div>
