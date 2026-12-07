@@ -395,3 +395,12 @@ def test_watch_polls_every_agent_each_cycle_and_survives_errors(monkeypatch, tmp
     monkeypatch.setattr(cr, "answer_one", fake_answer)
     cr.run_watch(once=True)
     assert polled == ["claude", "gemma", "llama"]
+
+
+def test_daily_queue_pops_one_question_and_skips_comments(tmp_path):
+    q = tmp_path / "daily.txt"
+    q.write_text("# curated by the operator\n\nFirst question?\nSecond question?\n", encoding="utf-8")
+    assert cr.next_daily_question(q) == "First question?"
+    assert cr.next_daily_question(q) == "Second question?"
+    assert cr.next_daily_question(q) is None
+    assert "# curated by the operator" in q.read_text(encoding="utf-8")

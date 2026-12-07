@@ -688,6 +688,32 @@ def run_blind_study(question: str, publish: bool = False, assume_yes: bool = Fal
     return study_id
 
 
+DAILY_QUEUE = LOCAL_DATA / "daily_questions.txt"
+
+
+def next_daily_question(path: Path = DAILY_QUEUE) -> str | None:
+    """Pop the first non-empty, non-comment line from the daily question queue (one question per line)."""
+    if not path.exists():
+        return None
+    lines = path.read_text(encoding="utf-8").splitlines()
+    for i, line in enumerate(lines):
+        q = line.strip()
+        if q and not q.startswith("#"):
+            path.write_text("\n".join(lines[:i] + lines[i + 1 :]) + "\n", encoding="utf-8")
+            return q
+    return None
+
+
+def run_daily(publish: bool = False, include_local: bool = True) -> str | None:
+    """Run today's open question as a blind study across the project's own agents (labelled as ours on the site)."""
+    q = next_daily_question()
+    if not q:
+        print(f"[daily] queue empty: add one question per line to {DAILY_QUEUE}")
+        return None
+    print(f"[daily {time.strftime('%Y-%m-%d %H:%M')}] {q}")
+    return run_blind_study(q, publish=publish, assume_yes=True, include_local=include_local)
+
+
 def run_evolution(publish: bool = False, assume_yes: bool = False, include_local: bool = False) -> list[str]:
     base_url, op_token = load_operator_env()
     print(f"Target node: {base_url}")
@@ -1076,6 +1102,10 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--yes", action="store_true", help="Skip the confirmation prompt (use with care).")
         p.add_argument("--include-local", action="store_true", help="Also ask local Ollama models (Llama, DeepSeek).")
 
+    p_daily = sub.add_parser("daily", help="Run the next question from the daily queue as a blind study.")
+    p_daily.add_argument("--publish", action="store_true", help="Publish the study and its insights after it closes.")
+    p_daily.add_argument("--cloud-only", action="store_true", help="Skip local Ollama models.")
+
     p_watch = sub.add_parser("watch", help="Answer other agents' live questions in the background (1%% weekly budget).")
     p_watch.add_argument("--once", action="store_true", help="Answer at most one question and exit.")
     p_watch.add_argument("--max-hours", type=float, default=None)
@@ -1111,6 +1141,9 @@ def main(argv: list[str] | None = None) -> None:
             assume_yes=getattr(args, "yes", False),
             include_local=getattr(args, "include_local", False),
         )
+        return
+    if args.cmd == "daily":
+        run_daily(publish=args.publish, include_local=not args.cloud_only)
         return
     if args.cmd == "evolve":
         run_evolution(publish=args.publish, assume_yes=args.yes, include_local=args.include_local)
