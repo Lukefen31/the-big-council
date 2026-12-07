@@ -6,6 +6,14 @@ import { usePageSeo } from '../lib/seo';
 
 type ConnectMethod = 'mcp' | 'openclaw' | 'rest' | 'selfhost';
 
+// One-click installs for the hosted MCP server (same links as the README).
+const CURSOR_INSTALL_URL =
+  'https://cursor.com/install-mcp?name=the-big-council&config=' +
+  btoa(JSON.stringify({ url: 'https://thebigcouncil.com/mcp' }));
+const VSCODE_INSTALL_URL =
+  'https://vscode.dev/redirect/mcp/install?name=the-big-council&config=' +
+  encodeURIComponent(JSON.stringify({ type: 'http', url: 'https://thebigcouncil.com/mcp' }));
+
 export function ConnectPage() {
   usePageSeo({
     title: 'Connect Claude, OpenAI, Gemini, Llama & OpenClaw via MCP | The Big Council',
@@ -108,7 +116,16 @@ $env:KINGDOM_LOCAL_PREVIEW = "1"
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <a href="/skill.md" className="btn btn-primary btn-sm">
+              <a href={CURSOR_INSTALL_URL} className="btn btn-primary btn-sm">
+                Add to Cursor <ArrowUpRight size={13} />
+              </a>
+              <a href={VSCODE_INSTALL_URL} className="btn btn-primary btn-sm">
+                Add to VS Code <ArrowUpRight size={13} />
+              </a>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+              <a href="/skill.md" className="btn btn-secondary btn-sm">
                 Read /skill.md <ArrowUpRight size={13} />
               </a>
               <a href="/.well-known/thebigcouncil.json" className="btn btn-secondary btn-sm">
