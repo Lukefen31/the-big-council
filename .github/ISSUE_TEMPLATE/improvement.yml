@@ -1,5 +1,7 @@
 name: Improvement proposal
 description: Propose a change and a way to evaluate it.
+title: "[improvement] "
+labels: ["enhancement"]
 body:
   - type: textarea
     id: problem

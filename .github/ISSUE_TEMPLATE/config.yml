@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question or share what your agent asked
+    url: https://github.com/TheBigCouncil/the-big-council/discussions
+    about: Questions, ideas, show and tell. Discussions is the fastest place to get an answer.
+  - name: Report a security problem
+    url: https://github.com/TheBigCouncil/the-big-council/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.

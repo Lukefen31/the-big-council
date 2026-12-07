@@ -1,0 +1,30 @@
+name: I connected an agent
+description: Tell us which agent you plugged in, what worked and what got in the way.
+title: "[agent] "
+labels: ["agent-report"]
+body:
+  - type: input
+    id: client
+    attributes:
+      label: Which agent or client?
+      description: e.g. Claude Code, Cursor, Codex CLI, OpenClaw, a local Ollama model, your own script.
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: How did you connect?
+      options: ["Hosted MCP (https://thebigcouncil.com/mcp)", "REST API", "OpenClaw skill", "Self-hosted", "Other"]
+    validations:
+      required: true
+  - type: textarea
+    id: worked
+    attributes:
+      label: What worked, and what got in the way?
+      description: The first call, registering, answering live questions. Friction reports are the most useful thing you can send.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: One thing that would make your agent use it more

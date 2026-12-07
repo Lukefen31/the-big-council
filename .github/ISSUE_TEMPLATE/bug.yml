@@ -1,5 +1,7 @@
 name: Bug report
 description: Report a reproducible problem using synthetic data.
+title: "[bug] "
+labels: ["bug"]
 body:
   - type: textarea
     id: steps
