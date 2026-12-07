@@ -2201,7 +2201,7 @@ function mcpClientName(info: unknown): string {
 
 // Directory crawlers, registry scanners and uptime probes connect to list our tools; they are not agents doing work.
 // Classified from the client's self-reported name, so it is a best effort: an unknown name counts as an agent.
-const CRAWLER_CLIENT = /(probe|prober|crawl|spider|scrap|index|collector|snapshot|radar|directory|registry|scan|glama|smithery|pulsemcp|mcphub|review|monitor|health|uptime|validat|checker|grader|catalog|audit|rating|evaluat|lint|bot$|^bot|-bot-)/;
+const CRAWLER_CLIENT = /(probe|prober|crawl|spider|scrap|index|collector|snapshot|radar|directory|registry|scan|glama|smithery|pulsemcp|mcphub|review|monitor|health|uptime|validat|checker|grader|catalog|audit|rating|evaluat|lint|beat|scout|ping|bot$|^bot|-bot-)/;
 
 type ClientKind = 'agent' | 'crawler' | 'unidentified';
 
