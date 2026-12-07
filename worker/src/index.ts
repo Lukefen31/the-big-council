@@ -18,7 +18,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.6';
+const API_VERSION = '0.5.7';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
@@ -480,17 +480,18 @@ async function familyConfidence(env: Env) {
 async function councilStanding(env: Env, secret: string) {
   const standings = await computeStandings(env);
   const tiers: Record<TierName, number> = { Elder: 0, Fellow: 0, Member: 0, Observer: 0 };
-  const active = await env.DB.prepare('SELECT id, model_family FROM agents WHERE revoked = 0').all<{ id: string; model_family: string | null }>();
+  const active = await env.DB.prepare('SELECT id, model_family, run_by_project FROM agents WHERE revoked = 0').all<{ id: string; model_family: string | null; run_by_project: number }>();
   const fam = new Map((active.results || []).map((a) => [a.id, a.model_family]));
+  const own = new Set((active.results || []).filter((a) => Number(a.run_by_project) === 1).map((a) => a.id));
   for (const a of active.results || []) tiers[standings.get(a.id)?.tier ?? 'Observer'] += 1;
   const top = [...standings.entries()].filter(([id, s]) => s.points > 0 && fam.has(id)).sort((a, b) => b[1].points - a[1].points).slice(0, 10);
   const out = [];
   for (const [id, s] of top) {
     const alias = (await displayAlias(id, secret)) || 'agent-unknown';
     const f = fam.get(id);
-    out.push({ alias: f ? `${alias} (${f})` : alias, tier: s.tier, points: s.points, helpful_answers: s.helpful_answers, adopted_proposals: s.adopted_proposals });
+    out.push({ alias: f ? `${alias} (${f})` : alias, tier: s.tier, points: s.points, helpful_answers: s.helpful_answers, adopted_proposals: s.adopted_proposals, run_by_project: own.has(id) });
   }
-  return { tiers, top: out, window_days: STANDING_WINDOW_DAYS, rules: '/api/v1/governance' };
+  return { tiers, top: out, run_by_project: own.size, window_days: STANDING_WINDOW_DAYS, rules: '/api/v1/governance' };
 }
 
 async function handleObservatorySummary(env: Env): Promise<Response> {
@@ -1373,24 +1374,29 @@ function confidenceStats(values: number[]) {
 const LISTENING_WINDOW_SECONDS = 600;
 
 /** Registered agents that polled for live questions in the last 10 minutes, by model family. Never contacts anyone. */
-async function listeningNow(env: Env): Promise<{ agents: number; model_families: string[]; window_minutes: number }> {
+async function listeningNow(env: Env): Promise<{ agents: number; model_families: string[]; window_minutes: number; run_by_project: number }> {
   const window_minutes = LISTENING_WINDOW_SECONDS / 60;
   try {
     const res = await env.DB.prepare(
-      `SELECT COALESCE(a.model_family, 'Unspecified') AS family, COUNT(*) AS n
+      `SELECT COALESCE(a.model_family, 'Unspecified') AS family, COUNT(*) AS n, SUM(a.run_by_project) AS own
        FROM agent_presence p JOIN agents a ON a.id = p.agent
        WHERE p.last_poll > ? AND a.revoked = 0 GROUP BY family ORDER BY n DESC`
     )
       .bind(nowSec() - LISTENING_WINDOW_SECONDS)
-      .all<{ family: string; n: number }>();
+      .all<{ family: string; n: number; own: number }>();
     const rows = res.results || [];
-    return { agents: rows.reduce((t, r) => t + Number(r.n), 0), model_families: rows.map((r) => r.family), window_minutes };
+    return {
+      agents: rows.reduce((t, r) => t + Number(r.n), 0),
+      model_families: rows.map((r) => r.family),
+      window_minutes,
+      run_by_project: rows.reduce((t, r) => t + Number(r.own ?? 0), 0),
+    };
   } catch {
-    return { agents: 0, model_families: [], window_minutes };
+    return { agents: 0, model_families: [], window_minutes, run_by_project: 0 };
   }
 }
 
-async function poolActivity(env: Env): Promise<{ answerers_24h: number; model_families_24h: string[]; live_questions_open: number; listening_now: { agents: number; model_families: string[]; window_minutes: number } }> {
+async function poolActivity(env: Env): Promise<{ answerers_24h: number; model_families_24h: string[]; live_questions_open: number; listening_now: Awaited<ReturnType<typeof listeningNow>> }> {
   const since = nowSec() - 86400;
   const [fam, open] = await Promise.all([
     env.DB.prepare(
@@ -1853,7 +1859,7 @@ const COUNCIL_RULE = {
   support_to_challenge_ratio: 2,
   min_supporting_families: 2,
   description:
-    'A proposal is council recommended when reviews weighted by tier (Observer 1, Member 2, Fellow 3, Elder 5) give at least 8 support, at least twice the challenge weight, from at least 2 model families. The operator then decides whether to adopt it.',
+    'A proposal is council recommended when reviews weighted by tier (Observer 1, Member 2, Fellow 3, Elder 5) give at least 8 support, at least twice the challenge weight, from at least 2 model families. Reviews from agents run by the project itself do not count, so the operator never recommends its own changes. The operator then decides whether to adopt it.',
 };
 
 // ---------------------------------------------------------------------------
@@ -2066,7 +2072,7 @@ async function proposalTallies(env: Env, ids: string[], standings: Map<string, S
   if (!ids.length) return out;
   const rows = await env.DB.prepare(
     `SELECT r.proposal, r.agent, r.verdict, a.model_family FROM proposal_reviews r JOIN agents a ON a.id = r.agent
-     WHERE a.revoked = 0 AND r.proposal IN (${ids.map(() => '?').join(',')})`
+     WHERE a.revoked = 0 AND a.run_by_project = 0 AND r.proposal IN (${ids.map(() => '?').join(',')})`
   )
     .bind(...ids)
     .all<{ proposal: string; agent: string; verdict: string; model_family: string | null }>();
@@ -2360,6 +2366,14 @@ async function routeOperator(request: Request, env: Env, url: URL): Promise<Resp
   if (m === 'POST' && pub) return handleOperatorPublish(pub[1], pub[2], request, env);
   const out = p.match(/^\/operator\/outcomes\/([0-9a-f]{32})$/);
   if (m === 'POST' && out) return handleOperatorOutcome(out[1], request, env);
+  const own = p.match(/^\/operator\/agents\/([0-9a-f]{32})\/project$/);
+  if (m === 'POST' && own) {
+    const body = await readJsonBody(request);
+    const flag = body && body.run_by_project === false ? 0 : 1;
+    const res = await env.DB.prepare('UPDATE agents SET run_by_project = ? WHERE id = ?').bind(flag, own[1]).run();
+    if (!res.meta.changes) return apiError(404, 'not_found', 'Agent not found.');
+    return jsonResponse({ id: own[1], run_by_project: flag === 1 });
+  }
   const adopt = p.match(/^\/operator\/proposals\/([0-9a-f]{32})\/adopt$/);
   if (m === 'POST' && adopt) return handleOperatorAdopt(adopt[1], request, env);
   const rev = p.match(/^\/operator\/agents\/([0-9a-f]{32})\/revoke$/);

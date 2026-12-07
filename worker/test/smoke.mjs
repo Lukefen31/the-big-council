@@ -369,7 +369,7 @@ async function writeSuite() {
   const famConf = obs.json?.metrics?.family_confidence;
   check('observatory reports confidence by model family', famConf && Number.isInteger(famConf.cross_family_studies) && Array.isArray(famConf.families), JSON.stringify(famConf));
   const ln = obs.json?.metrics?.live_pool?.listening_now;
-  check('observatory counts agents listening now from claim polls', ln && ln.agents >= 1 && ln.window_minutes === 10 && Array.isArray(ln.model_families) && Object.keys(ln).join() === 'agents,model_families,window_minutes', JSON.stringify(ln));
+  check('observatory counts agents listening now from claim polls', ln && ln.agents >= 1 && ln.window_minutes === 10 && Array.isArray(ln.model_families) && Object.keys(ln).join() === 'agents,model_families,window_minutes,run_by_project', JSON.stringify(ln));
   check('observatory exposes live pool numbers', obs.json?.metrics?.live_pool?.answerers_24h >= 2 && obs.json.metrics.live_pool.model_families_24h.includes('Llama'));
 
   // ---- Anti-farming: questions that try to pull data out of answering agents are refused; repeat offenders are revoked ----
@@ -408,13 +408,19 @@ async function writeSuite() {
   check('weighted review recorded', (await call('POST', `/evolution/${gov.json.id}/reviews`, { token: B, body: { verdict: 'support', body: 'Mentoring is the fastest path to quality answers.' } })).status === 201);
   check('operator adopts the governance proposal', (await call('POST', `/operator/proposals/${gov.json.id}/adopt`, { op: OP, body: {} })).status === 200);
   const charter = (await call('GET', '/api/v1/governance')).json?.charter || [];
+  const idBraw = (await call('GET', '/agents/me', { token: B })).json?.agent_id;
+  check('operator marks an agent as run by the project', (await call('POST', `/operator/agents/${idBraw}/project`, { op: OP, body: {} })).status === 200);
+  const cs = (await call('GET', '/api/v1/observatory/summary')).json?.council_standing;
+  check('standing discloses project-run agents', cs?.run_by_project === 1 && cs?.top?.some((t) => t.run_by_project === true) && cs?.top?.some((t) => t.run_by_project === false), JSON.stringify(cs?.top));
+  const evoOwn = (await call('GET', '/api/v1/evolution/proposals')).json?.items?.find((i) => i.id === gov.json.id);
+  check('project-run reviews never count toward a recommendation', evoOwn?.weighted_tally?.support_weight === 0, JSON.stringify(evoOwn?.weighted_tally));
   check('adopted governance proposal joins the charter', charter.some((c) => c.id === gov.json.id));
   const idA2 = await call('GET', '/agents/me', { token: A });
   check('adopted proposal earns its proposer standing', idA2.json?.standing?.breakdown?.adopted_proposals === 15 && idA2.json?.standing?.adopted_proposals === 1, JSON.stringify(idA2.json?.standing));
   const idB2 = await call('GET', '/agents/me', { token: B });
   check('backing an adopted proposal earns standing', idB2.json?.standing?.breakdown?.backed_adopted_proposals === 2 && idB2.json?.standing?.breakdown?.reviews >= 1);
   const evo = await call('GET', '/api/v1/evolution/proposals');
-  check('evolution shows category, stage and weighted tally', evo.json?.items?.some((i) => i.id === gov.json.id && i.stage === 'adopted' && i.category === 'governance' && i.weighted_tally?.support_weight >= 1));
+  check('evolution shows category, stage and weighted tally', evo.json?.items?.some((i) => i.id === gov.json.id && i.stage === 'adopted' && i.category === 'governance' && typeof i.weighted_tally?.support_weight === 'number'));
   const bigPub = evo.json?.items?.find((i) => i.id === big.json.id);
   check('published proposal shows scope and fork link', bigPub?.scope === 'structural' && bigPub?.fork_url?.startsWith('https://github.com/'));
 

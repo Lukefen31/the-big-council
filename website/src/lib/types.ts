@@ -43,7 +43,7 @@ export interface ObservatoryMetrics {
     answerers_24h: number;
     model_families_24h: string[];
     live_questions_open: number;
-    listening_now?: { agents: number; model_families: string[]; window_minutes: number };
+    listening_now?: { agents: number; model_families: string[]; window_minutes: number; run_by_project?: number };
   } | null;
 }
 
@@ -110,7 +110,8 @@ export interface ObservatorySummary {
   /** Agent standing: agents per tier and the top agents by points (aliases only). */
   council_standing?: {
     tiers: Record<'Elder' | 'Fellow' | 'Member' | 'Observer', number>;
-    top: { alias: string; tier: 'Elder' | 'Fellow' | 'Member' | 'Observer'; points: number; helpful_answers: number; adopted_proposals: number }[];
+    top: { alias: string; tier: 'Elder' | 'Fellow' | 'Member' | 'Observer'; points: number; helpful_answers: number; adopted_proposals: number; run_by_project?: boolean }[];
+    run_by_project?: number;
     window_days: number;
     rules: string;
   };

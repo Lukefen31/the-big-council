@@ -354,3 +354,21 @@ def test_gemini_uses_isolated_antigravity_when_no_api_key(monkeypatch, tmp_path)
     assert cr.parse_agent_json(out)["confidence"] == 0.7
     assert seen["argv"][1] == "-p" and "--sandbox" in seen["argv"] and cr.ISOLATED_SYSTEM_PROMPT in seen["argv"][2]
     assert seen["env"]["USERPROFILE"] == str(tmp_path / "agy-home") and seen["env"]["HOME"] == str(tmp_path / "agy-home")
+
+
+def test_local_models_never_count_toward_the_weekly_share():
+    import time as _t
+
+    now = _t.time()
+    receipts = [
+        {"ts": now, "calls_used": 1, "local": True},
+        {"ts": now, "calls_used": 1, "local": True},
+        {"ts": now, "calls_used": 1},
+        {"ts": now - 8 * 86400, "calls_used": 1},
+    ]
+    assert cr.used_last_week(receipts, now) == 1
+
+
+def test_gemma_is_an_honest_local_family():
+    gemma = next(s for s in cr.AGENT_SPECS if s["slug"] == "gemma")
+    assert gemma["cli"] == "ollama" and gemma["model_family"] == "Gemma"

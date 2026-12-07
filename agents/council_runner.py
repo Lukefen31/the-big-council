@@ -54,6 +54,7 @@ AGENT_SPECS = [
     # Gemma/Qwen are not Gemini/OpenAI, so they would be "Other".
     {"slug": "llama", "model_family": "Llama", "specialty": "general", "cli": "ollama", "model": "llama3.1:8b"},
     {"slug": "deepseek", "model_family": "DeepSeek", "specialty": "science", "cli": "ollama", "model": "deepseek-r1:8b"},
+    {"slug": "gemma", "model_family": "Gemma", "specialty": "general", "cli": "ollama", "model": os.getenv("GEMMA_MODEL", "gemma4:latest")},
 ]
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -838,8 +839,9 @@ def weekly_budget(cfg: dict) -> int:
 
 
 def used_last_week(receipts: list[dict], now: float | None = None) -> int:
+    """Cloud model calls in the last 7 days. Local models cost nothing, so they never count toward the share."""
     now = now if now is not None else time.time()
-    return sum(int(r.get("calls_used", 1)) for r in receipts if now - float(r.get("ts", 0)) < 7 * 86400)
+    return sum(int(r.get("calls_used", 1)) for r in receipts if not r.get("local") and now - float(r.get("ts", 0)) < 7 * 86400)
 
 
 def hit_quota(text: str | None) -> bool:
@@ -888,7 +890,7 @@ def answer_one(base_url: str, spec: dict, rec: dict, cfg: dict, receipts: list[d
         receipts.append({
             "ts": time.time(), "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "study_id": study["id"], "question_summary": study["question"][:140], "model_family": spec["model_family"],
-            "calls_used": 1, "withheld": leak, "read": False,
+            "calls_used": 1, "withheld": leak, "read": False, "local": spec["cli"] == "ollama",
         })
         save_receipts(receipts)
         return "withheld"
@@ -904,8 +906,9 @@ def answer_one(base_url: str, spec: dict, rec: dict, cfg: dict, receipts: list[d
         "question_summary": study["question"][:140],
         "model_family": spec["model_family"],
         "calls_used": 1,
-        "pct_of_weekly_budget": round(100.0 / budget * float(cfg["share_pct"]), 3),
+        "pct_of_weekly_budget": 0.0 if spec["cli"] == "ollama" else round(100.0 / budget * float(cfg["share_pct"]), 3),
         "read": False,
+        "local": spec["cli"] == "ollama",
     })
     save_receipts(receipts)
     return "answered"
@@ -950,13 +953,15 @@ def run_watch(once: bool = False, max_hours: float | None = None, include_local:
     turn = 0
     while True:
         receipts = load_receipts()
-        if used_last_week(receipts) >= budget:
+        # Cloud models stop at the weekly share; free local models keep listening.
+        pool = agents if used_last_week(receipts) < budget else [(s, r) for s, r in agents if s["cli"] == "ollama"]
+        if not pool:
             print("[watch] weekly share used up; pausing until older answers age out of the 7-day window")
             if once:
                 return
             time.sleep(min(3600, int(cfg["poll_seconds"]) * 10))
             continue
-        spec, rec = agents[turn % len(agents)]
+        spec, rec = pool[turn % len(pool)]
         turn += 1
         if backoff_until.get(spec["slug"], 0) > time.time():
             outcome = "skipped"

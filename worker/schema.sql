@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS agents (
   specialty TEXT NOT NULL,
   model_family TEXT DEFAULT NULL,
   revoked INTEGER NOT NULL DEFAULT 0,
-  created REAL NOT NULL
+  created REAL NOT NULL,
+  run_by_project INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS knowledge (

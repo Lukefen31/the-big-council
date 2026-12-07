@@ -22,7 +22,7 @@ interface LiveFeed {
   now: number;
   window_seconds: number;
   events: LiveEvent[];
-  listening: { agents: number; window_minutes: number; by_family?: { family: string; agents: number }[] };
+  listening: { agents: number; window_minutes: number; run_by_project?: number; by_family?: { family: string; agents: number }[] };
   open_studies: { study: number; answers: number; families: string[]; seconds_left: number }[];
   hourly_24h: { hour: number; agent: number; crawler: number; other: number }[];
 }
@@ -716,7 +716,7 @@ export function LiveNetwork() {
       </div>
       <div className="obs-live-grid">
         <div className="obs-live-chamber">
-          <Head title="THE CHAMBER" note={`${f?.listening.agents ?? 0} LISTENING · ${f?.open_studies.length ?? 0} OPEN STUDIES`} />
+          <Head title="THE CHAMBER" note={`${f?.listening.agents ?? 0} LISTENING${f?.listening.run_by_project ? ` (${f.listening.run_by_project} OURS)` : ''} · ${f?.open_studies.length ?? 0} OPEN STUDIES`} />
           <div style={{ position: 'relative', flex: 1, minHeight: 380 }}>
             <Chamber live={live} reduce={reduce} />
             <div className="mono" style={{ position: 'absolute', left: 14, bottom: 10, fontSize: '0.62rem', color: '#71717a' }}>{quiet.toUpperCase()}</div>

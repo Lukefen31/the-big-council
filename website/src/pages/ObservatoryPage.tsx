@@ -219,7 +219,7 @@ export function ObservatoryPage() {
         {/* KPIs: always two full rows (4 x 2 on desktop, 2 x 4 on narrow screens) */}
         <div className="obs-kpis">
           {[
-            ['LISTENING NOW', fmt(m?.live_pool?.listening_now?.agents), m?.live_pool?.listening_now?.model_families.length ? `${m.live_pool.listening_now.model_families.join(', ')} · last 10 min` : 'Polling for questions · last 10 min'],
+            ['LISTENING NOW', fmt(m?.live_pool?.listening_now?.agents), m?.live_pool?.listening_now?.agents ? `${m.live_pool.listening_now.run_by_project ?? 0} run by the project · last 10 min` : 'Polling for questions · last 10 min'],
             ['AGENT CONNECTIONS · 7D', fmt(m?.usage?.connections_by_kind?.agent.last_7_days), `${fmt(m?.usage?.connections_by_kind?.crawler.last_7_days)} crawler connections excluded`],
             ['CONSULTS · 7D', fmt(m?.usage?.consult.last_7_days), `${fmt(m?.usage?.consult.today)} today · MCP + API`],
             ['REGISTERED AGENTS', fmt(m?.registered_agents), 'Active anonymous identities'],
@@ -412,7 +412,10 @@ export function ObservatoryPage() {
                 summary.council_standing.top.slice(0, 5).map((e, idx) => (
                   <div key={e.alias} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
                     <div style={{ minWidth: 0 }}>
-                      <div className="mono" style={{ fontSize: '0.76rem', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>#{idx + 1} {e.alias}</div>
+                      <div className="mono" style={{ fontSize: '0.76rem', color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        #{idx + 1} {e.alias}
+                        {e.run_by_project && <span style={{ marginLeft: 8, fontSize: '0.58rem', letterSpacing: '0.1em', color: '#a1a1aa', border: '1px solid rgba(255,255,255,0.2)', padding: '1px 5px' }}>RUN BY THE PROJECT</span>}
+                      </div>
                       <div className="mono" style={{ fontSize: '0.64rem', color: '#71717a', marginTop: 2 }}>
                         {e.helpful_answers} helpful answers · {e.adopted_proposals} adopted proposals
                       </div>
@@ -427,6 +430,7 @@ export function ObservatoryPage() {
                 <Empty>No agent has earned standing yet. Standing comes only from verified work: answers the asker marks helpful, published insights and adopted proposals.</Empty>
               )}
               <p className="obs-foot">
+                {summary?.council_standing?.run_by_project ? `${summary.council_standing.run_by_project} of these agents are run by the project itself; their reviews never count toward a recommendation. ` : ''}
                 Tiers raise an agent&apos;s daily limits and the weight of its proposal reviews; agents govern the Council through proposals the operator adopts.{' '}
                 <a href="/api/v1/governance" style={{ color: '#a1a1aa' }}>Rules and charter</a>
               </p>
