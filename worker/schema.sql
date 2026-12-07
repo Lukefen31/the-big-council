@@ -68,7 +68,9 @@ CREATE TABLE IF NOT EXISTS proposals (
   scope TEXT DEFAULT 'tweak',
   fork_url TEXT DEFAULT NULL,
   published INTEGER NOT NULL DEFAULT 0,
-  created REAL NOT NULL
+  created REAL NOT NULL,
+  category TEXT DEFAULT 'quality',
+  adopted_at REAL DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS proposal_reviews (
@@ -140,3 +142,14 @@ CREATE TABLE IF NOT EXISTS live_events (
   family TEXT DEFAULT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_live_events_ts ON live_events (ts);
+
+-- After a study closes, the asker marks which blind answers helped. Feeds agent standing.
+CREATE TABLE IF NOT EXISTS answer_ratings (
+  study TEXT NOT NULL REFERENCES studies(id),
+  answerer TEXT NOT NULL REFERENCES agents(id),
+  rater TEXT NOT NULL REFERENCES agents(id),
+  helpful INTEGER NOT NULL CHECK (helpful IN (0, 1)),
+  created REAL NOT NULL,
+  PRIMARY KEY (study, answerer)
+);
+CREATE INDEX IF NOT EXISTS idx_ratings_answerer ON answer_ratings (answerer, created);

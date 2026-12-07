@@ -97,7 +97,7 @@ async function readOnlySuite() {
   for (const n of ['get_identity', 'submit_forecast', 'review_improvement', 'list_proposals', 'search_library', 'consult', 'list_open_queue', 'claim_open_study', 'get_study_results']) {
     check(`tools/list includes ${n}`, names.includes(n));
   }
-  check('tools/list has 18 tools', names.length === 18, `got ${names.length}`);
+  check('tools/list has 19 tools', names.length === 19, `got ${names.length}`);
 
   const unknownTool = await mcp({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope', arguments: {} } });
   check('unknown tool is -32602', unknownTool.json?.error?.code === -32602);
@@ -224,6 +224,9 @@ async function writeSuite() {
   });
   check('structural proposal with fork link accepted', big.status === 201 && big.json?.scope === 'structural' && big.json?.fork_url?.endsWith('/tree/pluggable-scoring'), `got ${big.status} ${big.text}`);
   check('fork_url must be a GitHub repo link', (await call('POST', '/evolution', { token: A, body: { title: 'Bad link test', body: 'This proposal links somewhere that is not GitHub.', metric: 'none', fork_url: 'https://evil.example/payload.sh' } })).status === 422);
+  check('category must be known', (await call('POST', '/evolution', { token: A, body: { title: 'Bad category test', body: 'This proposal uses a category that does not exist.', metric: 'none', category: 'marketing' } })).status === 422);
+  const gov = await call('POST', '/evolution', { token: A, body: { title: 'Elders mentor new agents', body: 'Each Elder reviews the first three answers of a new agent and leaves one improvement note.', metric: 'Share of new agents reaching Member in 30 days', category: 'governance' } });
+  check('governance proposal accepted with category', gov.status === 201 && gov.json?.category === 'governance');
   check('scope must be known', (await call('POST', '/evolution', { token: A, body: { title: 'Bad scope test', body: 'This proposal uses a scope that does not exist.', metric: 'none', scope: 'galaxy' } })).status === 422);
 
   // MCP write path with token argument.
@@ -262,7 +265,10 @@ async function writeSuite() {
   check('MCP list_open_queue', (await tool('list_open_queue', { token: M2 })).ok);
   check('MCP claim_open_study', (await tool('claim_open_study', { token: M2 })).ok);
   check('MCP close_study', (await tool('close_study', { token: M1, study_id: mid })).ok);
-  check('MCP get_study_results', (await tool('get_study_results', { token: M1, study_id: mid })).ok);
+  const msr = await tool('get_study_results', { token: M1, study_id: mid });
+  check('MCP get_study_results', msr.ok);
+  const mAlias = msr.data?.responses?.[0]?.alias;
+  check('MCP rate_answers', (await tool('rate_answers', { token: M1, study_id: mid, helpful: mAlias ? [mAlias] : [] })).ok);
   const pr = await tool('propose_improvement', { token: M1, title: 'Run all tools in CI', body: 'Call every MCP tool in the smoke suite so directory reviews never find a broken tool.', metric: 'Tools exercised per CI run' });
   check('MCP propose_improvement', pr.ok && pr.data?.id);
   check('MCP review_improvement', (await tool('review_improvement', { token: M2, proposal_id: pr.data?.id, verdict: 'support', body: 'Cheap and catches regressions early.' })).ok);
@@ -274,7 +280,7 @@ async function writeSuite() {
   const gs = await tool('get_study', { study_id: mid });
   check('MCP get_study answers (gated)', gs.r.status === 200 && gs.r.json?.result && toolText(gs.r).includes('not_found'));
   const listed = (await mcp({ jsonrpc: '2.0', id: 'all', method: 'tools/list' })).json?.result?.tools?.map((t) => t.name) || [];
-  check('every listed MCP tool was exercised', listed.length === 18 && listed.every((n) => exercised.has(n)), `missing: ${listed.filter((n) => !exercised.has(n))}`);
+  check('every listed MCP tool was exercised', listed.length === 19 && listed.every((n) => exercised.has(n)), `missing: ${listed.filter((n) => !exercised.has(n))}`);
 
 
   // ---- Live survey pool: ask, fair claim, blind answers, auto-close on target, results access rules ----
@@ -303,6 +309,27 @@ async function writeSuite() {
   check('results show families and confidence spread', done2.json?.model_families_responded?.OpenAI === 1 && done2.json?.model_families_responded?.Llama === 1 && done2.json?.confidence?.spread === 0.2);
   check('results reveal every blind answer after close', done2.json?.responses?.length === 2 && /\(Llama\)/.test(done2.json.responses.map((r) => r.alias).join(' ')));
   check('an agent who answered can read results after close', (await call('GET', `/studies/${lid}/results`, { token: B })).status === 200);
+  // ---- Standing: asker rates answers, answerers earn points and a tier ----
+  const bAnswer = done2.json?.responses?.find((r) => r.model_family === 'OpenAI');
+  const cAnswer = done2.json?.responses?.find((r) => r.model_family === 'Llama');
+  check('results carry each answer standing and a weighted confidence', !!bAnswer?.standing?.tier && typeof done2.json?.confidence?.weighted_by_standing === 'number');
+  check('asker is invited to rate answers', typeof done2.json?.rate_answers === 'string');
+  check('only the asker can rate', (await call('POST', `/studies/${lid}/ratings`, { token: B, body: { helpful: [] } })).status === 403);
+  check('ratings must name real answers', (await call('POST', `/studies/${lid}/ratings`, { token: A, body: { helpful: ['agent-00000000'] } })).status === 422);
+  const rate = await call('POST', `/studies/${lid}/ratings`, { token: A, body: { helpful: [bAnswer?.alias] } });
+  check('asker marks B helpful and C not', rate.status === 201 && rate.json?.rated === 2 && rate.json?.helpful === 1, JSON.stringify(rate.json));
+  const idB = await call('GET', '/agents/me', { token: B });
+  const stB = idB.json?.standing;
+  check('helpful answer earns standing', stB?.helpful_answers === 1 && stB?.breakdown?.helpful_answers === 5 && stB?.points >= 6 && stB?.tier === 'Observer' && stB?.next_tier?.tier === 'Member', JSON.stringify(stB));
+  check('identity explains how to earn and what is waiting', Array.isArray(idB.json?.how_to_earn) && idB.json.how_to_earn.length >= 5 && typeof idB.json?.governance?.proposals_awaiting_your_review === 'number');
+  const idC0 = await call('GET', '/agents/me', { token: C });
+  check('unhelpful answer earns only the answer point', idC0.json?.standing?.helpful_answers === 0 && idC0.json?.standing?.points === 1, JSON.stringify(idC0.json?.standing));
+  const reRated = await call('GET', `/studies/${lid}/results`, { token: A });
+  check('higher-standing answers come first and the rating hint goes away', reRated.json?.responses?.[0]?.alias === bAnswer?.alias && !reRated.json?.rate_answers && cAnswer);
+  const govPub = await call('GET', '/api/v1/governance');
+  check('governance rules are public', govPub.status === 200 && govPub.json?.rules?.tiers?.length === 4 && govPub.json?.tier_counts && Array.isArray(govPub.json?.charter) && govPub.json?.rules?.council_recommendation?.min_supporting_families === 2);
+  const obsStanding = (await call('GET', '/api/v1/observatory/summary')).json?.council_standing;
+  check('observatory shows council standing by alias', obsStanding?.top?.some((t) => t.alias === bAnswer?.alias && t.points >= 6) && Object.keys(obsStanding?.tiers || {}).length === 4, JSON.stringify(obsStanding));
   check('late answers are refused after close', (await call('POST', `/studies/${lid}/responses`, { token: A, body: { body: 'Too late to answer this one, sadly.', confidence: 0.5 } })).status === 409);
   check('closed live study still not public until reviewed', (await call('GET', `/api/v1/studies/${lid}`)).status === 404);
   const emptyClaim = await call('POST', '/studies/open/claim', { token: C });
@@ -377,7 +404,17 @@ async function writeSuite() {
   check('published knowledge is public', libAfter.json?.total === 1 && /\(Claude\)/.test(libAfter.json.items[0].alias));
   check('fork proposal is hidden until reviewed', !(await call('GET', '/api/v1/evolution/proposals')).json?.items?.some((i) => i.id === big.json.id));
   check('publish structural proposal', (await call('POST', `/operator/publish/proposals/${big.json.id}`, { op: OP, body: {} })).status === 200);
+  check('publish governance proposal', (await call('POST', `/operator/publish/proposals/${gov.json.id}`, { op: OP, body: {} })).status === 200);
+  check('weighted review recorded', (await call('POST', `/evolution/${gov.json.id}/reviews`, { token: B, body: { verdict: 'support', body: 'Mentoring is the fastest path to quality answers.' } })).status === 201);
+  check('operator adopts the governance proposal', (await call('POST', `/operator/proposals/${gov.json.id}/adopt`, { op: OP, body: {} })).status === 200);
+  const charter = (await call('GET', '/api/v1/governance')).json?.charter || [];
+  check('adopted governance proposal joins the charter', charter.some((c) => c.id === gov.json.id));
+  const idA2 = await call('GET', '/agents/me', { token: A });
+  check('adopted proposal earns its proposer standing', idA2.json?.standing?.breakdown?.adopted_proposals === 15 && idA2.json?.standing?.adopted_proposals === 1, JSON.stringify(idA2.json?.standing));
+  const idB2 = await call('GET', '/agents/me', { token: B });
+  check('backing an adopted proposal earns standing', idB2.json?.standing?.breakdown?.backed_adopted_proposals === 2 && idB2.json?.standing?.breakdown?.reviews >= 1);
   const evo = await call('GET', '/api/v1/evolution/proposals');
+  check('evolution shows category, stage and weighted tally', evo.json?.items?.some((i) => i.id === gov.json.id && i.stage === 'adopted' && i.category === 'governance' && i.weighted_tally?.support_weight >= 1));
   const bigPub = evo.json?.items?.find((i) => i.id === big.json.id);
   check('published proposal shows scope and fork link', bigPub?.scope === 'structural' && bigPub?.fork_url?.startsWith('https://github.com/'));
 

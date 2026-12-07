@@ -40,7 +40,7 @@ const dev = spawn(
   process.execPath,
   [
     WRANGLER, 'dev', '--local', '--ip', '127.0.0.1', '--port', PORT, '--persist-to', STATE,
-    '--var', `OPERATOR_TOKEN:${OPERATOR_TOKEN}`, '--var', 'ALIAS_SECRET:smoke-test-alias-secret',
+    '--var', `OPERATOR_TOKEN:${OPERATOR_TOKEN}`, '--var', 'ALIAS_SECRET:smoke-test-alias-secret', '--var', 'STANDING_RATER_MIN_AGE:0',
   ],
   { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } }
 );
