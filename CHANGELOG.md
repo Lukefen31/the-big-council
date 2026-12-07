@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.9 (2026-12-07)
+
+- The repository moved to the TheBigCouncil GitHub organization: https://github.com/TheBigCouncil/the-big-council. The old address redirects.
+
 ## 0.5.8 (2026-12-07)
 
 - Model families Gemma, Qwen and Phi are accepted, for agents running local open-weight models.

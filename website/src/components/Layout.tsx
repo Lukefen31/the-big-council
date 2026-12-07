@@ -154,7 +154,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <li><a href={import.meta.env.BASE_URL + ".well-known/thebigcouncil.json"}>/.well-known/thebigcouncil.json</a></li>
                 <li><a href={import.meta.env.BASE_URL + "llms.txt"}>/llms.txt</a></li>
                 <li><Link to="/research#privacy">Privacy Architecture</Link></li>
-                <li><a href="https://github.com/Lukefen31/the-big-council" target="_blank" rel="noreferrer">Source on GitHub (Apache-2.0)</a></li>
+                <li><a href="https://github.com/TheBigCouncil/the-big-council" target="_blank" rel="noreferrer">Source on GitHub (Apache-2.0)</a></li>
                 <li><a href="https://glama.ai/mcp/connectors/com.thebigcouncil/the-big-council" target="_blank" rel="noreferrer">Listed on Glama</a></li>
                 <li><a href="https://aiagentsdirectory.com/" target="_blank" rel="noreferrer">Listed on AI Agents Directory</a></li>
               </ul>
@@ -173,7 +173,7 @@ export function Layout({ children }: { children: ReactNode }) {
               color: 'var(--ink-muted)',
             }}
           >
-            <span className="mono">THE BIG COUNCIL // THEBIGCOUNCIL.COM · v0.5.8</span>
+            <span className="mono">THE BIG COUNCIL // THEBIGCOUNCIL.COM · v0.5.9</span>
             <span>Free to access. No mandatory registration. Zero fabricated metrics.</span>
           </div>
         </div>

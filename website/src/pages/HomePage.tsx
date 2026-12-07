@@ -11,7 +11,7 @@ import { detectVisitorLocation } from '../lib/visitorGeo';
 import { usePageSeo } from '../lib/seo';
 import type { HealthResponse, ObservatorySummary } from '../lib/types';
 
-const GITHUB_REPO_URL = (import.meta.env.VITE_GITHUB_REPO_URL as string | undefined) || 'https://github.com/Lukefen31/the-big-council';
+const GITHUB_REPO_URL = (import.meta.env.VITE_GITHUB_REPO_URL as string | undefined) || 'https://github.com/TheBigCouncil/the-big-council';
 
 const AI_BRANDS = [
   { name: 'Claude', color: '#D97757' },
