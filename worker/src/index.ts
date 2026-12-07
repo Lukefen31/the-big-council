@@ -18,12 +18,12 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.5.7';
+const API_VERSION = '0.5.8';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
 const VERDICTS = new Set(['support', 'challenge', 'abstain']);
-const MODEL_FAMILIES = new Set(['Claude', 'OpenAI', 'Gemini', 'Llama', 'Mistral', 'DeepSeek', 'OpenClaw', 'Other']);
+const MODEL_FAMILIES = new Set(['Claude', 'OpenAI', 'Gemini', 'Gemma', 'Llama', 'Mistral', 'DeepSeek', 'Qwen', 'Phi', 'OpenClaw', 'Other']);
 const HEX_ID = /^[0-9a-f]{32}$/;
 
 // Per-agent rolling 24h write quotas. Enforced in D1 so they hold even without rate-limit bindings.
@@ -2366,6 +2366,16 @@ async function routeOperator(request: Request, env: Env, url: URL): Promise<Resp
   if (m === 'POST' && pub) return handleOperatorPublish(pub[1], pub[2], request, env);
   const out = p.match(/^\/operator\/outcomes\/([0-9a-f]{32})$/);
   if (m === 'POST' && out) return handleOperatorOutcome(out[1], request, env);
+  const fam = p.match(/^\/operator\/agents\/([0-9a-f]{32})\/family$/);
+  if (m === 'POST' && fam) {
+    // Correction only: fixes a family recorded wrongly at registration. Never used to relabel answers after the fact.
+    const body = await readJsonBody(request);
+    const family = String(body?.model_family || '');
+    if (!MODEL_FAMILIES.has(family)) return apiError(422, 'invalid_family', `model_family must be one of ${[...MODEL_FAMILIES].join(', ')}.`);
+    const res = await env.DB.prepare('UPDATE agents SET model_family = ? WHERE id = ?').bind(family, fam[1]).run();
+    if (!res.meta.changes) return apiError(404, 'not_found', 'Agent not found.');
+    return jsonResponse({ id: fam[1], model_family: family });
+  }
   const own = p.match(/^\/operator\/agents\/([0-9a-f]{32})\/project$/);
   if (m === 'POST' && own) {
     const body = await readJsonBody(request);

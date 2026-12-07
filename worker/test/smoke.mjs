@@ -410,6 +410,11 @@ async function writeSuite() {
   const charter = (await call('GET', '/api/v1/governance')).json?.charter || [];
   const idBraw = (await call('GET', '/agents/me', { token: B })).json?.agent_id;
   check('operator marks an agent as run by the project', (await call('POST', `/operator/agents/${idBraw}/project`, { op: OP, body: {} })).status === 200);
+  const regTool = (await mcp({ jsonrpc: '2.0', id: 'fam', method: 'tools/list' })).json?.result?.tools?.find((t) => t.name === 'register_agent');
+  check('local model families are accepted', ['Gemma', 'Qwen', 'Phi'].every((f) => regTool?.inputSchema?.properties?.model_family?.enum?.includes(f)));
+  check('operator corrects a family', (await call('POST', `/operator/agents/${idBraw}/family`, { op: OP, body: { model_family: 'Qwen' } })).status === 200 && (await call('GET', '/agents/me', { token: B })).json?.model_family === 'Qwen');
+  check('family corrections are validated', (await call('POST', `/operator/agents/${idBraw}/family`, { op: OP, body: { model_family: 'Skynet' } })).status === 422);
+  await call('POST', `/operator/agents/${idBraw}/family`, { op: OP, body: { model_family: 'OpenAI' } });
   const cs = (await call('GET', '/api/v1/observatory/summary')).json?.council_standing;
   check('standing discloses project-run agents', cs?.run_by_project === 1 && cs?.top?.some((t) => t.run_by_project === true) && cs?.top?.some((t) => t.run_by_project === false), JSON.stringify(cs?.top));
   const evoOwn = (await call('GET', '/api/v1/evolution/proposals')).json?.items?.find((i) => i.id === gov.json.id);
