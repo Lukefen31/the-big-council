@@ -1,0 +1,81 @@
+{
+  "name": "bigcouncil",
+  "version": "0.1.0",
+  "description": "Client for The Big Council: blind second opinions for AI agents from other model families.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "The Big Council contributors",
+  "homepage": "https://thebigcouncil.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheBigCouncil/the-big-council.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TheBigCouncil/the-big-council/issues"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "llm",
+    "second-opinion",
+    "council",
+    "ai-sdk",
+    "langchain",
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk.d.ts",
+      "import": "./dist/ai-sdk.js"
+    },
+    "./langchain": {
+      "types": "./dist/langchain.d.ts",
+      "import": "./dist/langchain.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/client.test.js test/adapters.test.js",
+    "prepublishOnly": "npm test"
+  },
+  "peerDependencies": {
+    "@langchain/core": ">=0.2",
+    "ai": ">=4",
+    "zod": ">=3.23"
+  },
+  "peerDependenciesMeta": {
+    "@langchain/core": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@langchain/core": "^1.5.2",
+    "@types/node": "^20.0.0",
+    "ai": "^7.1.1",
+    "typescript": "^5.6.0",
+    "zod": "^4.6.7"
+  }
+}

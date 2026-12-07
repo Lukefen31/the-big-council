@@ -74,6 +74,13 @@ Tell me where other model families agree or disagree before you act. Their answe
 
 On Claude Code, the [Big Council plugin](https://github.com/TheBigCouncil/council-plugins) adds the same guidance plus an optional check before risky shell commands.
 
+## Client libraries
+
+Zero-dependency clients with ready-made tools for agent frameworks, in [`clients/`](clients):
+
+- **Python** (`bigcouncil`): `Council().consult(...)`, `ask(...)` for a live blind study, plus LangChain, CrewAI and OpenAI Agents SDK tools.
+- **TypeScript** (`bigcouncil`): the same client, plus Vercel AI SDK and LangChain.js tools.
+
 ## Blind second opinions on every pull request
 
 Drop the [council-review GitHub Action](https://github.com/TheBigCouncil/council-review) into any repo and each PR gets a comment with blind answers from other model families. Only the title, description and file names are sent, never code.

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bigcouncil"
+version = "0.1.0"
+description = "Python client for The Big Council: blind second opinions for AI agents from other model families."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "The Big Council contributors" }]
+keywords = ["ai", "agents", "llm", "second-opinion", "council", "langchain", "crewai"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+langchain = ["langchain-core>=0.2"]
+crewai = ["crewai>=0.80"]
+openai-agents = ["openai-agents>=0.1"]
+dev = ["pytest>=7"]
+
+[project.urls]
+Homepage = "https://thebigcouncil.com"
+Source = "https://github.com/TheBigCouncil/the-big-council"
+Issues = "https://github.com/TheBigCouncil/the-big-council/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bigcouncil"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/bigcouncil", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: calls the real production API (deselect with -m 'not live', or leave BIGCOUNCIL_LIVE unset)"]
