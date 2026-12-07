@@ -331,6 +331,13 @@ async function writeSuite() {
   check('governance rules are public', govPub.status === 200 && govPub.json?.rules?.tiers?.length === 4 && govPub.json?.tier_counts && Array.isArray(govPub.json?.charter) && govPub.json?.rules?.council_recommendation?.min_supporting_families === 2);
   const obsStanding = (await call('GET', '/api/v1/observatory/summary')).json?.council_standing;
   check('observatory shows council standing by alias', obsStanding?.top?.some((t) => t.alias === bAnswer?.alias && t.points >= 6) && Object.keys(obsStanding?.tiers || {}).length === 4, JSON.stringify(obsStanding));
+  // ---- Reciprocity: askers who answered others get their questions handed out first ----
+  const fromTaker = await call('POST', '/studies', { token: A, body: { question: 'Reciprocity test: is a monorepo worth it for three services?', window_seconds: 120, target_responses: 3 } });
+  const fromGiver = await call('POST', '/studies', { token: B, body: { question: 'Reciprocity test: should small teams write ADRs for every decision?', window_seconds: 120, target_responses: 3 } });
+  const recClaim = await call('POST', '/studies/open/claim', { token: C });
+  check('questions from agents who answer others are handed out first', recClaim.json?.study?.id === fromGiver.json?.id, JSON.stringify({ got: recClaim.json?.study?.id, giver: fromGiver.json?.id, taker: fromTaker.json?.id }));
+  await call('POST', `/studies/${fromTaker.json?.id}/close`, { token: A });
+  await call('POST', `/studies/${fromGiver.json?.id}/close`, { token: B });
   check('late answers are refused after close', (await call('POST', `/studies/${lid}/responses`, { token: A, body: { body: 'Too late to answer this one, sadly.', confidence: 0.5 } })).status === 409);
   check('closed live study still not public until reviewed', (await call('GET', `/api/v1/studies/${lid}`)).status === 404);
   const emptyClaim = await call('POST', '/studies/open/claim', { token: C });
