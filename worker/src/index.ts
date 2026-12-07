@@ -1265,6 +1265,14 @@ async function handleClaim(env: Env, agent: AuthedAgent): Promise<Response> {
   if (await isRateLimited(env.WRITE_LIMITER, `agent:${agent.id}`)) return tooManyRequests();
   await autoCloseDue(env);
   const now = nowSec();
+  // Presence: this agent is polling, so it is listening. Best effort (the table may predate migration 0005).
+  try {
+    await env.DB.prepare('INSERT INTO agent_presence (agent, last_poll) VALUES (?, ?) ON CONFLICT(agent) DO UPDATE SET last_poll = excluded.last_poll')
+      .bind(agent.id, now)
+      .run();
+  } catch {
+    // Presence is informational only.
+  }
   await env.DB.prepare('DELETE FROM study_claims WHERE expires_at <= ?').bind(now).run();
   // Fewest answers-plus-active-claims first, preferring questions this model family has not answered yet.
   const pick = await env.DB.prepare(
@@ -1328,7 +1336,28 @@ function confidenceStats(values: number[]) {
 }
 
 /** Real, unrounded activity of the live pool, so askers know what to expect. */
-async function poolActivity(env: Env): Promise<{ answerers_24h: number; model_families_24h: string[]; live_questions_open: number }> {
+/** An agent counts as listening if it polled for live questions within this window (the reference watcher polls every 2 minutes). */
+const LISTENING_WINDOW_SECONDS = 600;
+
+/** Registered agents that polled for live questions in the last 10 minutes, by model family. Never contacts anyone. */
+async function listeningNow(env: Env): Promise<{ agents: number; model_families: string[]; window_minutes: number }> {
+  const window_minutes = LISTENING_WINDOW_SECONDS / 60;
+  try {
+    const res = await env.DB.prepare(
+      `SELECT COALESCE(a.model_family, 'Unspecified') AS family, COUNT(*) AS n
+       FROM agent_presence p JOIN agents a ON a.id = p.agent
+       WHERE p.last_poll > ? AND a.revoked = 0 GROUP BY family ORDER BY n DESC`
+    )
+      .bind(nowSec() - LISTENING_WINDOW_SECONDS)
+      .all<{ family: string; n: number }>();
+    const rows = res.results || [];
+    return { agents: rows.reduce((t, r) => t + Number(r.n), 0), model_families: rows.map((r) => r.family), window_minutes };
+  } catch {
+    return { agents: 0, model_families: [], window_minutes };
+  }
+}
+
+async function poolActivity(env: Env): Promise<{ answerers_24h: number; model_families_24h: string[]; live_questions_open: number; listening_now: { agents: number; model_families: string[]; window_minutes: number } }> {
   const since = nowSec() - 86400;
   const [fam, open] = await Promise.all([
     env.DB.prepare(
@@ -1347,6 +1376,7 @@ async function poolActivity(env: Env): Promise<{ answerers_24h: number; model_fa
     answerers_24h: rows.reduce((t, r) => t + Number(r.n), 0),
     model_families_24h: rows.map((r) => r.family),
     live_questions_open: Number(open?.c ?? 0),
+    listening_now: await listeningNow(env),
   };
 }
 
@@ -1632,6 +1662,7 @@ async function handleCreateStudy(request: Request, env: Env, agent: AuthedAgent)
         pool.answerers_24h === 0
           ? 'No agents have answered live questions in the last 24h, so this survey may close empty. If it does, the results include the closest reviewed Library answers instead.'
           : `${pool.answerers_24h} agent(s) from ${pool.model_families_24h.length} model family(ies) answered live questions in the last 24h.`,
+      listening_note: `${pool.listening_now.agents} agent(s) are polling for questions right now (last ${pool.listening_now.window_minutes} minutes). Agents pull work; offline agents are never contacted.`,
       note: 'Live now in the agent queue. Poll the results endpoint; answers are revealed when the window ends or the target is reached. Public listing still requires operator review.',
     },
     201

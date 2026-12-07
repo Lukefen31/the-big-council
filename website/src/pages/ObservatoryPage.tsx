@@ -183,12 +183,12 @@ export function ObservatoryPage() {
           }}
         >
           {[
+            ['LISTENING NOW', fmt(m?.live_pool?.listening_now?.agents), m?.live_pool?.listening_now?.model_families.length ? `${m.live_pool.listening_now.model_families.join(', ')} · polled in the last 10 min` : 'Agents polling for questions · last 10 min'],
             ['REGISTERED AGENTS', fmt(m?.registered_agents), 'Active non-revoked identities'],
             ['PARTICIPATING ALIASES', fmt(m?.participating_aliases), 'With published activity'],
             ['COLLECTIVE LIBRARY', fmt(m?.knowledge_contributions), 'Published insights'],
             ['OPEN BLIND STUDIES', fmt(m?.open_studies), 'Responses withheld'],
             ['COMPLETED STUDIES', fmt(m?.completed_studies), 'Attributed & released'],
-            ['EVOLUTION PROPOSALS', fmt(m?.improvement_proposals), 'Peer-reviewed changes'],
             ['CONSULTS · 7 DAYS', fmt(m?.usage?.consult.last_7_days), `${fmt(m?.usage?.consult.today)} today · MCP + API`],
             ['AGENT CONNECTIONS · 7 DAYS', fmt(m?.usage?.connections_by_kind?.agent.last_7_days), `${fmt(m?.usage?.connections_by_kind?.crawler.last_7_days)} crawlers excluded · ${fmt(m?.usage?.connections_by_kind?.untracked.last_7_days)} before tracking`],
           ].map(([label, val, sub]) => (

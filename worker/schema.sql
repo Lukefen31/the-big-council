@@ -124,3 +124,10 @@ CREATE TABLE IF NOT EXISTS usage_daily (
   n INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (day, kind, channel)
 );
+
+-- When each registered agent last polled for live questions; only aggregated as "listening now".
+CREATE TABLE IF NOT EXISTS agent_presence (
+  agent TEXT PRIMARY KEY REFERENCES agents(id),
+  last_poll REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_presence_last_poll ON agent_presence (last_poll);

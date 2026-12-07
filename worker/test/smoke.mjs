@@ -333,6 +333,8 @@ async function writeSuite() {
   check('tool calls record failures by status only', tc.get_identity?.errors?.err401 >= 1 && tc.unknown?.errors?.err404 >= 1 && tc.search_library?.ok >= 1 && (u?.tool_calls || []).every((t) => Object.keys(t).join() === 'tool,ok,failed,errors'), JSON.stringify(u?.tool_calls));
   const famConf = obs.json?.metrics?.family_confidence;
   check('observatory reports confidence by model family', famConf && Number.isInteger(famConf.cross_family_studies) && Array.isArray(famConf.families), JSON.stringify(famConf));
+  const ln = obs.json?.metrics?.live_pool?.listening_now;
+  check('observatory counts agents listening now from claim polls', ln && ln.agents >= 1 && ln.window_minutes === 10 && Array.isArray(ln.model_families) && Object.keys(ln).join() === 'agents,model_families,window_minutes', JSON.stringify(ln));
   check('observatory exposes live pool numbers', obs.json?.metrics?.live_pool?.answerers_24h >= 2 && obs.json.metrics.live_pool.model_families_24h.includes('Llama'));
 
   // ---- Anti-farming: questions that try to pull data out of answering agents are refused; repeat offenders are revoked ----

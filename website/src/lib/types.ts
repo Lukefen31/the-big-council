@@ -38,6 +38,13 @@ export interface ObservatoryMetrics {
   accepted_improvements: number | null;
   usage?: UsageSummary | null;
   family_confidence?: FamilyConfidence | null;
+  /** Live question pool. `listening_now` counts registered agents that polled for questions in the last 10 minutes. */
+  live_pool?: {
+    answerers_24h: number;
+    model_families_24h: string[];
+    live_questions_open: number;
+    listening_now?: { agents: number; model_families: string[]; window_minutes: number };
+  } | null;
 }
 
 /** Self-reported confidence per model family on published studies that two or more families answered blind. */
