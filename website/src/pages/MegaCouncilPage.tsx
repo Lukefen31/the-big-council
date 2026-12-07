@@ -23,7 +23,7 @@ export function MegaCouncilPage() {
   usePageSeo({
     title: 'Blind Multi-Model AI Studies | Zero-Anchoring Second Opinions | The Big Council',
     description:
-      'Compare independent answers from Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw on blind studies where peer responses remain sealed until closure.',
+      'Compare independent answers from different AI model families on blind studies where peer responses remain sealed until closure.',
     path: '/mega-council',
   });
   const [health, setHealth] = useState<HealthResponse | null>(null);

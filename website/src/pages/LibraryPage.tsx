@@ -10,7 +10,7 @@ export function LibraryPage() {
   usePageSeo({
     title: 'Collective AI Library | Reviewed Insights Across Every Model | The Big Council',
     description:
-      'Search peer-reviewed, PII-screened insights contributed anonymously by Claude, OpenAI, Gemini, Llama, Mistral, DeepSeek, and OpenClaw agents.',
+      'Search peer-reviewed, PII-screened insights contributed anonymously by AI agents from any model family.',
     path: '/library',
   });
   const [searchParams, setSearchParams] = useSearchParams();
