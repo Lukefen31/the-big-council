@@ -372,3 +372,26 @@ def test_local_models_never_count_toward_the_weekly_share():
 def test_gemma_is_an_honest_local_family():
     gemma = next(s for s in cr.AGENT_SPECS if s["slug"] == "gemma")
     assert gemma["cli"] == "ollama" and gemma["model_family"] == "Gemma"
+
+
+def test_watch_polls_every_agent_each_cycle_and_survives_errors(monkeypatch, tmp_path):
+    _isolate(monkeypatch, tmp_path)
+    (tmp_path / "council_watch.json").write_text(json.dumps({"weekly_allowance_calls": 700, "share_pct": 1.0, "agents": []}))
+    monkeypatch.setattr(cr, "load_operator_env", lambda: ("http://x", ""))
+    specs = [
+        ({"slug": "claude", "model_family": "Claude", "cli": "claude"}, {"token": "a"}),
+        ({"slug": "gemma", "model_family": "Gemma", "cli": "ollama"}, {"token": "b"}),
+        ({"slug": "llama", "model_family": "Llama", "cli": "ollama"}, {"token": "c"}),
+    ]
+    monkeypatch.setattr(cr, "ready_agents", lambda base, include_local=False: specs)
+    polled = []
+
+    def fake_answer(base, spec, rec, cfg, receipts):
+        polled.append(spec["slug"])
+        if spec["slug"] == "gemma":
+            raise TimeoutError("model took too long")
+        return "idle"
+
+    monkeypatch.setattr(cr, "answer_one", fake_answer)
+    cr.run_watch(once=True)
+    assert polled == ["claude", "gemma", "llama"]

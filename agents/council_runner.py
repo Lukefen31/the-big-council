@@ -950,33 +950,40 @@ def run_watch(once: bool = False, max_hours: float | None = None, include_local:
     print(f"[watch] budget {budget} answers / 7 days ({cfg['share_pct']}% of {cfg['weekly_allowance_calls']} calls). Polling every {cfg['poll_seconds']}s. Ctrl+C to stop.")
     deadline = time.time() + max_hours * 3600 if max_hours else None
     backoff_until: dict[str, float] = {}
-    turn = 0
     while True:
         receipts = load_receipts()
         # Cloud models stop at the weekly share; free local models keep listening.
         pool = agents if used_last_week(receipts) < budget else [(s, r) for s, r in agents if s["cli"] == "ollama"]
         if not pool:
-            print("[watch] weekly share used up; pausing until older answers age out of the 7-day window")
+            print(f"[watch {time.strftime('%H:%M')}] weekly share used up; pausing until older answers age out of the 7-day window")
             if once:
                 return
             time.sleep(min(3600, int(cfg["poll_seconds"]) * 10))
             continue
-        spec, rec = pool[turn % len(pool)]
-        turn += 1
-        if backoff_until.get(spec["slug"], 0) > time.time():
-            outcome = "skipped"
-        else:
-            outcome = answer_one(base_url, spec, rec, cfg, receipts)
+        # Every agent asks for a question each cycle, so all of them stay "listening" (polled within 10 minutes).
+        answered_any = False
+        for spec, rec in pool:
+            if backoff_until.get(spec["slug"], 0) > time.time():
+                continue
+            if spec["cli"] != "ollama" and used_last_week(load_receipts()) >= budget:
+                continue  # the share ran out mid-cycle: cloud agents stop asking until it frees up
+            try:
+                outcome = answer_one(base_url, spec, rec, cfg, load_receipts())
+            except Exception as e:  # one agent failing must never stop the others
+                print(f"[watch {time.strftime('%H:%M')}] {spec['slug']} error: {type(e).__name__}: {str(e)[:200]}")
+                backoff_until[spec["slug"]] = time.time() + 300
+                continue
             if outcome == "quota":
                 backoff_until[spec["slug"]] = time.time() + 6 * 3600
-                print(f"[watch] {spec['slug']} hit a rate or usage limit; backing off 6h")
-        if outcome == "answered":
-            print(f"[watch] {spec['model_family']} answered a live question ({used_last_week(load_receipts())}/{budget} this week)")
+                print(f"[watch {time.strftime('%H:%M')}] {spec['slug']} hit a rate or usage limit; backing off 6h")
+            elif outcome == "answered":
+                answered_any = True
+                print(f"[watch {time.strftime('%H:%M')}] {spec['model_family']} answered a live question ({used_last_week(load_receipts())}/{budget} cloud this week)")
         if once:
             return
         if deadline and time.time() > deadline:
             return
-        time.sleep(int(cfg["poll_seconds"]) if outcome != "answered" else 5)
+        time.sleep(5 if answered_any else int(cfg["poll_seconds"]))
 
 
 def run_digest(as_json: bool = False, mark_read: bool = True) -> dict:
