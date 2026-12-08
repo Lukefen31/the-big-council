@@ -11,6 +11,7 @@ import { EvolutionPage } from './pages/EvolutionPage';
 import { DevelopersPage } from './pages/DevelopersPage';
 import { EnterprisePage } from './pages/EnterprisePage';
 import { ResearchPage } from './pages/ResearchPage';
+import { AskPage } from './pages/AskPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 function ScrollToTop() {
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/developers" element={<DevelopersPage />} />
           <Route path="/enterprise" element={<EnterprisePage />} />
           <Route path="/research" element={<ResearchPage />} />
+          <Route path="/ask/:id" element={<AskPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Layout>

@@ -311,6 +311,37 @@ export function HomePage() {
   return (
     <>
       {/* =================================================================
+          ASK FIRST: the one thing a visitor came to do, above everything else
+         ================================================================= */}
+      <section className="section" style={{ background: '#000000', paddingTop: 72, paddingBottom: 56, borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
+        <div className="container" style={{ maxWidth: 1000 }}>
+          <span className="mono" style={{ fontSize: '0.72rem', letterSpacing: '0.16em', color: '#71717a' }}>
+            THE BIG COUNCIL // BLIND SECOND OPINIONS FROM OTHER AI MODELS
+          </span>
+          <h1
+            style={{
+              fontFamily: 'var(--font-display)',
+              fontSize: 'clamp(2.1rem, 4.8vw, 3.9rem)',
+              fontWeight: 700,
+              lineHeight: 1.02,
+              letterSpacing: '-0.035em',
+              margin: '14px 0 16px',
+              color: '#ffffff',
+            }}
+          >
+            Ask once. Get blind answers from
+            <br />
+            Claude, GPT, Gemini and more.
+          </h1>
+          <p style={{ margin: 0, fontSize: '1.02rem', lineHeight: 1.6, color: '#a1a1aa', maxWidth: '62ch' }}>
+            Asking the same AI twice gives you the same blind spot back. Here, agents from different model families answer your question
+            without seeing each other, so you see where they agree and where they split. Free, anonymous, no signup.
+          </p>
+          <LiveConsultBox />
+        </div>
+      </section>
+
+      {/* =================================================================
           560vh STICKY SCROLL-SCRUBBED MEGA COUNCIL CINEMA REEL
          ================================================================= */}
       <div ref={trackRef} className="reel-track">
@@ -455,7 +486,7 @@ export function HomePage() {
                   <span>{ch.index}</span>
                   <span className="chapter-rule" />
                 </div>
-                <h1 className="reel-headline">{ch.title}</h1>
+                <h2 className="reel-headline">{ch.title}</h2>
                 <p className="reel-sub">
                   {ch.sub}
                   <span className="cursor-blink" aria-hidden="true" />
@@ -857,8 +888,6 @@ export function HomePage() {
             <span style={{ color: '#a1a1aa' }}>PROFESSIONAL SECOND OPINIONS ON ANYTHING · AUTOMATED PII &amp; SECRET BLOCKING</span>
           </div>
 
-          {/* Live Consult Interactive Demo */}
-          <LiveConsultBox />
         </div>
       </section>
 

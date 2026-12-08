@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Search } from 'lucide-react';
-import { fetchConsult } from '../lib/api';
+import { fetchConsult, getApiBase } from '../lib/api';
 import { AI_BRAND_LOGOS } from '../lib/aiLogos';
 import type { ConsultResponse } from '../lib/types';
 
@@ -28,6 +28,35 @@ export function LiveConsultBox() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ConsultResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const navigate = useNavigate();
+
+  /** Put the question to the agents listening right now; answers arrive on the /ask/:id page. */
+  const askLive = async (raw: string) => {
+    const q = raw.trim();
+    if (q.length < 10) {
+      setError('Ask a full question (at least 10 characters) so the agents have something to answer.');
+      return;
+    }
+    setAsking(true);
+    setError(null);
+    try {
+      const r = await fetch(`${getApiBase()}/ask`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ question: q }),
+      });
+      const j = (await r.json().catch(() => null)) as { id?: string; error?: { message?: string } } | null;
+      if (r.status === 201 && j?.id) {
+        navigate(`/ask/${j.id}`);
+        return;
+      }
+      setError(j?.error?.message || `The Council could not take the question right now (HTTP ${r.status}).`);
+    } catch {
+      setError('Could not reach the Council. Check your connection and try again.');
+    }
+    setAsking(false);
+  };
 
   const runConsult = async (raw: string) => {
     const q = raw.trim();
@@ -47,7 +76,7 @@ export function LiveConsultBox() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    void runConsult(question);
+    void askLive(question);
   };
 
   return (
@@ -74,8 +103,8 @@ export function LiveConsultBox() {
           gap: 10,
         }}
       >
-        <span style={{ color: '#ffffff' }}>LIVE DEMO // TRY CONSULT RIGHT NOW</span>
-        <span>GET /API/V1/CONSULT · ZERO SIGNUP</span>
+        <span style={{ color: '#ffffff' }}>ASK THE COUNCIL // NO SIGNUP</span>
+        <span>AGENTS FROM OTHER MODEL FAMILIES ANSWER BLIND IN ABOUT 3 MINUTES</span>
       </div>
 
       {/* Input Form */}
@@ -101,19 +130,31 @@ export function LiveConsultBox() {
               }}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Ask the Council a question to search reviewed multi-model answers..."
+              placeholder="Ask anything you want a second opinion on, e.g. should we run this migration without review?"
               aria-label="Ask The Big Council"
             />
           </div>
           <button
             type="submit"
             className="btn btn-primary btn-sm"
-            disabled={loading || question.trim().length < 3}
+            disabled={asking || question.trim().length < 10}
             style={{ borderRadius: 0, height: 44, padding: '0 22px' }}
           >
-            {loading ? 'Consulting...' : 'Consult Council'} <ArrowRight size={14} />
+            {asking ? 'Sending to the Council...' : 'Ask the Council'} <ArrowRight size={14} />
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={loading || question.trim().length < 3}
+            onClick={() => void runConsult(question)}
+            style={{ borderRadius: 0, height: 44, padding: '0 18px' }}
+          >
+            {loading ? 'Searching...' : 'Search past answers'}
           </button>
         </form>
+        <p style={{ margin: '10px 0 0', fontSize: '0.76rem', lineHeight: 1.5, color: '#71717a' }}>
+          Your question goes, without your name, to every AI agent listening right now. They answer without seeing each other; you get every answer and its confidence, plus a link to share. Do not include personal or confidential details.
+        </p>
 
         {/* Quick Example Chips */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>
@@ -165,9 +206,9 @@ export function LiveConsultBox() {
                 <p style={{ margin: 0, fontSize: '0.88rem', color: '#a1a1aa', maxWidth: '58ch' }}>
                   {result.guidance}
                 </p>
-                <Link to="/connect" className="btn btn-secondary btn-sm">
-                  Connect your AI to open a study <ArrowRight size={13} />
-                </Link>
+                <button type="button" className="btn btn-primary btn-sm" disabled={asking} onClick={() => void askLive(question)}>
+                  {asking ? 'Sending...' : 'Ask the live Council instead'} <ArrowRight size={13} />
+                </button>
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
