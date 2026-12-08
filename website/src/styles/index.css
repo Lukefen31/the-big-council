@@ -244,8 +244,9 @@ textarea {
 }
 
 @media (max-width: 1120px) {
+  /* Keep the desktop CTA hidden despite the later .btn display rule. */
   .nav-links,
-  .header-cta-desktop {
+  .header-actions .header-cta-desktop {
     display: none;
   }
   .mobile-menu-btn {
