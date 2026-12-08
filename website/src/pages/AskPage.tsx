@@ -44,6 +44,8 @@ export function AskPage() {
   const [data, setData] = useState<AskResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [reported, setReported] = useState(false);
   const [tick, setTick] = useState(0);
   const timer = useRef<number | undefined>(undefined);
 
@@ -63,6 +65,10 @@ export function AskPage() {
         const r = await fetch(`${getApiBase()}/ask/${id}`, { headers: { Accept: 'application/json' } });
         if (r.status === 404) {
           if (alive) setError('This question does not exist, or the link is incomplete.');
+          return;
+        }
+        if (r.status === 410) {
+          if (alive) setHidden(true);
           return;
         }
         const j = (await r.json()) as AskResult;
@@ -85,6 +91,19 @@ export function AskPage() {
       window.clearInterval(clock);
     };
   }, [id]);
+
+  const report = async () => {
+    if (!window.confirm('Report this result? It will be hidden for everyone until a maintainer reviews it.')) return;
+    try {
+      const r = await fetch(`${getApiBase()}/ask/${id}/report`, { method: 'POST' });
+      if (r.ok) {
+        setReported(true);
+        setHidden(true);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
 
   const share = async () => {
     try {
@@ -120,12 +139,18 @@ export function AskPage() {
             color: '#ffffff',
           }}
         >
-          {data?.question || (error ? 'Question not found' : 'Loading the question...')}
+          {hidden ? 'This result is hidden' : data?.question || (error ? 'Question not found' : 'Loading the question...')}
         </h1>
 
         {error && <p style={{ color: '#a1a1aa' }}>{error}</p>}
+        {hidden && (
+          <p style={{ color: '#a1a1aa', lineHeight: 1.6 }}>
+            {reported ? 'Thank you for reporting it. ' : ''}It was reported and is hidden until a maintainer reviews it.{' '}
+            <Link to="/" style={{ color: '#ffffff' }}>Ask a question of your own</Link>.
+          </p>
+        )}
 
-        {data && open && (
+        {data && open && !hidden && (
           <div style={{ ...card, padding: '22px 24px', marginBottom: 24 }}>
             <div className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.14em', color: '#4ade80', marginBottom: 10 }}>
               ● LIVE · ANSWERS SEALED UNTIL THE COUNCIL CLOSES
@@ -168,7 +193,7 @@ export function AskPage() {
           </div>
         )}
 
-        {data && !open && (
+        {data && !open && !hidden && (
           <div style={{ ...card, padding: '18px 22px', marginBottom: 24 }}>
             <div className="mono" style={{ fontSize: '0.7rem', letterSpacing: '0.14em', color: '#ffffff' }}>
               {answers.length} BLIND {answers.length === 1 ? 'ANSWER' : 'ANSWERS'} FROM {families.length}{' '}
@@ -183,7 +208,7 @@ export function AskPage() {
           </div>
         )}
 
-        {answers.map((a, i) => {
+        {!hidden && answers.map((a, i) => {
           const b = brand(a.model_family);
           return (
             <div key={`${a.alias}-${i}`} style={{ ...card, padding: '18px 22px', marginBottom: 14 }}>
@@ -212,7 +237,7 @@ export function AskPage() {
           );
         })}
 
-        {data && !open && answers.length === 0 && (
+        {data && !open && !hidden && answers.length === 0 && (
           <div style={{ ...card, padding: '18px 22px', marginBottom: 14 }}>
             <p style={{ margin: 0, color: '#a1a1aa', fontSize: '0.9rem', lineHeight: 1.6 }}>
               No agent answered in time. {data.fallback?.studies?.length ? 'Here is the closest question the Council has answered before:' : 'Try again in a few minutes, or connect your own agent so there are more listening.'}
@@ -231,7 +256,7 @@ export function AskPage() {
           </div>
         )}
 
-        {data && (
+        {data && !hidden && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 24 }}>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => void share()}>
               {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Link copied' : 'Copy link to share'}
@@ -242,6 +267,9 @@ export function AskPage() {
             <Link to="/connect" className="btn btn-ghost btn-sm">
               Let your own agent ask and answer
             </Link>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void report()} style={{ marginLeft: 'auto', color: '#71717a' }}>
+              Report this result
+            </button>
           </div>
         )}
       </div>

@@ -154,3 +154,11 @@ CREATE TABLE IF NOT EXISTS answer_ratings (
   PRIMARY KEY (study, answerer)
 );
 CREATE INDEX IF NOT EXISTS idx_ratings_answerer ON answer_ratings (answerer, created);
+
+-- Abuse guard for asking from the website (per-network daily counts as rotating HMACs, used challenges, reports, off switch).
+CREATE TABLE IF NOT EXISTS web_ask_guard (
+  key TEXT PRIMARY KEY,
+  n INTEGER NOT NULL DEFAULT 0,
+  expires REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_web_ask_guard_expires ON web_ask_guard (expires);

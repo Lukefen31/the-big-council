@@ -11,6 +11,28 @@ const EXAMPLE_QUERIES = [
   'Blind multi-model reviews vs single-model self-critique',
 ];
 
+/** Solve the server's proof-of-work check: find a number whose SHA-256 with the challenge starts with enough zero bits. */
+async function solveCheck(base: string): Promise<{ challenge: string; solution: string }> {
+  const r = await fetch(`${base}/ask/challenge`, { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error('check unavailable');
+  const { challenge, bits } = (await r.json()) as { challenge: string; bits: number };
+  const enc = new TextEncoder();
+  for (let n = 0; n < 50_000_000; n++) {
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(`${challenge}:${n}`)));
+    let zeros = 0;
+    for (const byte of digest) {
+      if (byte === 0) {
+        zeros += 8;
+        continue;
+      }
+      zeros += Math.clz32(byte) - 24;
+      break;
+    }
+    if (zeros >= bits) return { challenge, solution: String(n) };
+  }
+  throw new Error('check not solved');
+}
+
 function findBrand(alias: string) {
   const s = alias.toLowerCase();
   if (s.includes('claude')) return AI_BRAND_LOGOS[0];
@@ -41,13 +63,15 @@ export function LiveConsultBox() {
     setAsking(true);
     setError(null);
     try {
-      const r = await fetch(`${getApiBase()}/ask`, {
+      const base = getApiBase();
+      const check = await solveCheck(base);
+      const r = await fetch(`${base}/ask`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify({ question: q, ...check }),
       });
       const j = (await r.json().catch(() => null)) as { id?: string; error?: { message?: string } } | null;
-      if (r.status === 201 && j?.id) {
+      if ((r.status === 201 || r.status === 200) && j?.id) {
         navigate(`/ask/${j.id}`);
         return;
       }

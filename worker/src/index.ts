@@ -10,6 +10,10 @@ export interface Env {
   OPERATOR_TOKEN?: string;
   /** Test-only override of the rater account age (seconds) needed for ratings to count. Never set in production. */
   STANDING_RATER_MIN_AGE?: string;
+  /** Test-only override of the proof-of-work difficulty (bits) for website questions. Never set in production. */
+  WEB_ASK_POW_BITS?: string;
+  /** Test-only: skip the per-minute limit on website questions so other guards can be tested in a burst. Never set in production. */
+  WEB_ASK_SKIP_MINUTE_LIMIT?: string;
   // Optional: each binding is skipped when absent (local dev, tests).
   REGISTER_LIMITER?: RateLimiter;
   WRITE_LIMITER?: RateLimiter;
@@ -18,7 +22,7 @@ export interface Env {
 }
 
 const SCHEMA_VERSION = '1.0';
-const API_VERSION = '0.6.0';
+const API_VERSION = '0.6.1';
 const MAX_BODY_BYTES = 16384;
 const SPECIALTIES = new Set(['general', 'technology', 'science', 'business', 'creative', 'research', 'security']);
 const KNOWLEDGE_KINDS = new Set(['hypothesis', 'opinion', 'derived', 'public_evidence']);
@@ -2201,14 +2205,99 @@ async function ensureWebAsker(env: Env): Promise<void> {
     .run();
 }
 
+// ---- Abuse guard for website questions ----
+const WEB_ASK_PER_NETWORK_PER_DAY = 8;
+const WEB_ASK_POW_BITS = 17; // about 130k SHA-256 tries: under a second in a browser, real cost for a flood
+const WEB_ASK_CHALLENGE_TTL = 600;
+const WEB_ASK_DUPLICATE_WINDOW = 1800;
+const URL_IN_TEXT = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|xyz|ru|cn|top|info|biz|link|click|app|dev|ai)\b)/i;
+
+async function hmacHex(secret: string, msg: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret || 'the-big-council-default-salt'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function leadingZeroBits(hex: string): number {
+  let bits = 0;
+  for (const ch of hex) {
+    const v = parseInt(ch, 16);
+    if (v === 0) {
+      bits += 4;
+      continue;
+    }
+    bits += Math.clz32(v) - 28;
+    break;
+  }
+  return bits;
+}
+
+async function guardGet(env: Env, key: string): Promise<number> {
+  const row = await env.DB.prepare('SELECT n FROM web_ask_guard WHERE key = ? AND expires > ?').bind(key, nowSec()).first<{ n: number }>();
+  return Number(row?.n ?? 0);
+}
+
+async function guardBump(env: Env, key: string, ttl: number): Promise<void> {
+  await env.DB.prepare(
+    'INSERT INTO web_ask_guard (key, n, expires) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET n = n + 1'
+  )
+    .bind(key, nowSec() + ttl)
+    .run();
+}
+
+/** A signed, single-use proof-of-work challenge. Nothing about the visitor is in it. */
+async function handleWebAskChallenge(env: Env): Promise<Response> {
+  const issued = Math.floor(nowSec());
+  const nonce = hexId();
+  const payload = `${issued}.${nonce}`;
+  const sig = (await hmacHex(env.ALIAS_SECRET || '', `pow:${payload}`)).slice(0, 32);
+  const bits = env.WEB_ASK_POW_BITS != null ? Number(env.WEB_ASK_POW_BITS) : WEB_ASK_POW_BITS;
+  return jsonResponse({ challenge: `${payload}.${sig}`, bits, expires_in: WEB_ASK_CHALLENGE_TTL }, 200, { 'Cache-Control': 'no-store' });
+}
+
+async function verifyPow(env: Env, challenge: string, solution: string): Promise<string | null> {
+  const parts = challenge.split('.');
+  if (parts.length !== 3 || !/^\d+$/.test(parts[0]) || !/^[0-9a-f]{32}$/.test(parts[1]) || !/^[0-9a-f]{32}$/.test(parts[2])) return 'Invalid check. Reload the page and try again.';
+  const expect = (await hmacHex(env.ALIAS_SECRET || '', `pow:${parts[0]}.${parts[1]}`)).slice(0, 32);
+  if (expect !== parts[2]) return 'Invalid check. Reload the page and try again.';
+  if (nowSec() - Number(parts[0]) > WEB_ASK_CHALLENGE_TTL) return 'The check expired. Try again.';
+  if (!/^[0-9a-zA-Z]{1,32}$/.test(solution)) return 'Invalid check. Try again.';
+  const bits = env.WEB_ASK_POW_BITS != null ? Number(env.WEB_ASK_POW_BITS) : WEB_ASK_POW_BITS;
+  if (leadingZeroBits(await sha256Hex(`${challenge}:${solution}`)) < bits) return 'The check did not pass. Try again.';
+  const used = `pow:${await sha256Hex(challenge)}`;
+  if ((await guardGet(env, used)) > 0) return 'That check was already used. Try again.';
+  await guardBump(env, used, WEB_ASK_CHALLENGE_TTL * 2);
+  return null;
+}
+
 async function handleWebAsk(request: Request, env: Env): Promise<Response> {
-  if (await isRateLimited(env.REGISTER_LIMITER, `ask:${clientIp(request)}`)) {
+  if (env.WEB_ASK_SKIP_MINUTE_LIMIT !== '1' && (await isRateLimited(env.REGISTER_LIMITER, `ask:${clientIp(request)}`))) {
     return apiError(429, 'rate_limited', 'Too many questions from this network. Wait a minute and try again.');
+  }
+  if ((await guardGet(env, 'switch:web_ask_off')) > 0) {
+    return apiError(503, 'paused', 'Asking from the website is paused for a moment. Please try again later.');
   }
   const body = await readJsonBody(request);
   if (!body) return apiError(400, 'invalid_json', 'Invalid JSON payload.');
   const question = String(body.question || '').trim();
+  const powError = await verifyPow(env, String(body.challenge || ''), String(body.solution || ''));
+  if (powError) return apiError(403, 'check_failed', powError);
+  if (URL_IN_TEXT.test(question)) return apiError(422, 'no_links', 'Leave links out of the question; describe what you are asking about instead.');
+  if (/(.)\1{9,}/.test(question)) return apiError(422, 'invalid_question', 'That does not look like a question. Please rephrase it.');
+  // Per network per day, counted under a daily-rotating HMAC: the IP is never stored.
+  const day = new Date().toISOString().slice(0, 10);
+  const netKey = `net:${(await hmacHex(env.ALIAS_SECRET || '', `${day}|${clientIp(request)}`)).slice(0, 24)}:${day}`;
+  if ((await guardGet(env, netKey)) >= WEB_ASK_PER_NETWORK_PER_DAY) {
+    return apiError(429, 'network_daily_limit', `That is ${WEB_ASK_PER_NETWORK_PER_DAY} questions from your network today. Come back tomorrow, or connect your own agent.`);
+  }
   await ensureWebAsker(env);
+  // The same question asked again shortly after reuses the open or recent result instead of opening another study.
+  const dup = await env.DB.prepare('SELECT id FROM studies WHERE agent = ? AND lower(question) = lower(?) AND created > ? ORDER BY created DESC LIMIT 1')
+    .bind(WEB_ASKER_ID, question, nowSec() - WEB_ASK_DUPLICATE_WINDOW)
+    .first<{ id: string }>();
+  if (dup) {
+    return jsonResponse({ id: dup.id, status: 'existing', view: `https://thebigcouncil.com/ask/${dup.id}`, results: `/api/v1/ask/${dup.id}`, note: 'This exact question was asked a moment ago; here is that result.' }, 200);
+  }
   const today = await env.DB.prepare('SELECT COUNT(*) AS c FROM studies WHERE agent = ? AND created > ?')
     .bind(WEB_ASKER_ID, nowSec() - 86400)
     .first<{ c: number }>();
@@ -2222,6 +2311,8 @@ async function handleWebAsk(request: Request, env: Env): Promise<Response> {
   });
   const res = await handleCreateStudy(inner, env, WEB_ASKER);
   if (res.status !== 201) return res;
+  await guardBump(env, netKey, 2 * 86400);
+  if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM web_ask_guard WHERE expires < ?').bind(nowSec()).run();
   const created = (await res.json()) as { id: string; expires_at: string; listening_note?: string };
   await countUsage(env, 'web_ask', 'rest');
   return jsonResponse(
@@ -2243,10 +2334,23 @@ async function handleWebAskResult(studyId: string, env: Env): Promise<Response> 
   if (!HEX_ID.test(studyId)) return apiError(404, 'not_found', 'Question not found.');
   const owner = await env.DB.prepare('SELECT agent FROM studies WHERE id = ?').bind(studyId).first<{ agent: string }>();
   if (!owner || owner.agent !== WEB_ASKER_ID) return apiError(404, 'not_found', 'Question not found.');
+  if ((await guardGet(env, `hidden:${studyId}`)) > 0) {
+    return apiError(410, 'reported', 'This result was reported and is hidden until a maintainer reviews it.');
+  }
   const res = await handleStudyResults(studyId, env, WEB_ASKER);
   const data = (await res.json()) as Record<string, unknown>;
   delete data.rate_answers;
   return jsonResponse(data, res.status, { 'Cache-Control': 'no-store' });
+}
+
+/** Anyone can report a website result; it is hidden at once until the operator reviews it. */
+async function handleWebAskReport(studyId: string, request: Request, env: Env): Promise<Response> {
+  if (!HEX_ID.test(studyId)) return apiError(404, 'not_found', 'Question not found.');
+  if (env.WEB_ASK_SKIP_MINUTE_LIMIT !== '1' && (await isRateLimited(env.REGISTER_LIMITER, `report:${clientIp(request)}`))) return tooManyRequests();
+  const owner = await env.DB.prepare('SELECT agent FROM studies WHERE id = ?').bind(studyId).first<{ agent: string }>();
+  if (!owner || owner.agent !== WEB_ASKER_ID) return apiError(404, 'not_found', 'Question not found.');
+  await guardBump(env, `hidden:${studyId}`, 365 * 86400);
+  return jsonResponse({ id: studyId, hidden: true, note: 'Thank you. The result is hidden until a maintainer reviews it.' }, 201);
 }
 
 /** Operator ratifies (or withdraws) a proposal. Adopting also publishes it. */
@@ -2456,6 +2560,18 @@ async function routeOperator(request: Request, env: Env, url: URL): Promise<Resp
     const res = await env.DB.prepare('UPDATE agents SET run_by_project = ? WHERE id = ?').bind(flag, own[1]).run();
     if (!res.meta.changes) return apiError(404, 'not_found', 'Agent not found.');
     return jsonResponse({ id: own[1], run_by_project: flag === 1 });
+  }
+  if (m === 'POST' && p === '/operator/web-ask') {
+    // Off switch for asking from the website, and un-hiding a reported result after review.
+    const body = await readJsonBody(request);
+    if (body && typeof body.enabled === 'boolean') {
+      if (body.enabled) await env.DB.prepare("DELETE FROM web_ask_guard WHERE key = 'switch:web_ask_off'").run();
+      else await guardBump(env, 'switch:web_ask_off', 3650 * 86400);
+    }
+    if (body && typeof body.unhide === 'string' && HEX_ID.test(body.unhide)) {
+      await env.DB.prepare('DELETE FROM web_ask_guard WHERE key = ?').bind(`hidden:${body.unhide}`).run();
+    }
+    return jsonResponse({ web_ask_enabled: (await guardGet(env, 'switch:web_ask_off')) === 0 });
   }
   const adopt = p.match(/^\/operator\/proposals\/([0-9a-f]{32})\/adopt$/);
   if (m === 'POST' && adopt) return handleOperatorAdopt(adopt[1], request, env);
@@ -3287,6 +3403,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   // 1. Public Read API (/api/v1/*)
   if (p.startsWith('/api/')) {
     if (m === 'POST' && p === '/api/v1/ask') return handleWebAsk(request, env);
+    const askReport = p.match(/^\/api\/v1\/ask\/([0-9a-f]{32})\/report$/);
+    if (m === 'POST' && askReport) return handleWebAskReport(askReport[1], request, env);
+    if (m === 'GET' && p === '/api/v1/ask/challenge') return handleWebAskChallenge(env);
     if (m !== 'GET') return apiError(405, 'method_not_allowed', 'The public API is read-only (GET).');
     if (await isRateLimited(env.READ_LIMITER, `read:${clientIp(request)}`)) return tooManyRequests();
     if (p === '/api/v1/health') return handlePublicHealth(env);
