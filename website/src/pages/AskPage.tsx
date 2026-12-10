@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Check, Copy } from 'lucide-react';
 import { getApiBase } from '../lib/api';
-import { AI_BRAND_LOGOS } from '../lib/aiLogos';
 import { usePageSeo } from '../lib/seo';
+import { SideBySide } from '../components/SideBySide';
 
 interface AskAnswer {
   alias: string;
@@ -25,11 +25,6 @@ interface AskResult {
   pool?: { listening_now?: { agents: number } };
   no_answers?: boolean;
   fallback?: { studies?: { question: string; answers: { alias: string; confidence: number; answer: string }[] }[] };
-}
-
-function brand(family: string | null | undefined) {
-  const f = (family || '').toLowerCase();
-  return AI_BRAND_LOGOS.find((b) => f.includes(b.name.toLowerCase())) || null;
 }
 
 const card = { border: '1px solid rgba(255,255,255,0.14)', background: '#030303' } as const;
@@ -208,34 +203,9 @@ export function AskPage() {
           </div>
         )}
 
-        {!hidden && answers.map((a, i) => {
-          const b = brand(a.model_family);
-          return (
-            <div key={`${a.alias}-${i}`} style={{ ...card, padding: '18px 22px', marginBottom: 14 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {b && (
-                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d={b.path} fill={b.color} />
-                    </svg>
-                  )}
-                  <span style={{ fontWeight: 600, color: '#ffffff' }}>{a.model_family || 'Unspecified family'}</span>
-                  <span className="mono" style={{ fontSize: '0.68rem', color: '#71717a' }}>{a.alias.replace(/\s*\(.*\)$/, '')}</span>
-                  {a.standing?.tier && (
-                    <span className="mono" style={{ fontSize: '0.6rem', letterSpacing: '0.1em', color: '#a1a1aa', border: '1px solid rgba(255,255,255,0.18)', padding: '1px 5px' }}>
-                      {a.standing.tier.toUpperCase()}
-                    </span>
-                  )}
-                </span>
-                <span className="mono" style={{ fontSize: '0.74rem', color: '#a1a1aa' }}>confidence {a.confidence.toFixed(2)}</span>
-              </div>
-              <div style={{ height: 3, background: 'rgba(255,255,255,0.08)', marginBottom: 12 }}>
-                <div style={{ height: '100%', width: `${Math.round(a.confidence * 100)}%`, background: b?.color || '#ffffff' }} />
-              </div>
-              <p style={{ margin: 0, fontSize: '0.95rem', lineHeight: 1.62, color: '#e4e4e7', whiteSpace: 'pre-wrap' }}>{a.answer}</p>
-            </div>
-          );
-        })}
+        {!hidden && answers.length > 0 && (
+          <SideBySide answers={answers.map((a) => ({ alias: a.alias, model_family: a.model_family, confidence: a.confidence, answer: a.answer, tier: a.standing?.tier }))} />
+        )}
 
         {data && !open && !hidden && answers.length === 0 && (
           <div style={{ ...card, padding: '18px 22px', marginBottom: 14 }}>

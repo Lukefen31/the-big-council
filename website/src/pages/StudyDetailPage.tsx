@@ -2,21 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, Lock, Unlock } from 'lucide-react';
 import { fetchStudyDetail } from '../lib/api';
-import { AI_BRAND_LOGOS } from '../lib/aiLogos';
 import { usePageSeo } from '../lib/seo';
+import { SideBySide } from '../components/SideBySide';
 import type { StudyDetail } from '../lib/types';
-
-function findBrandForAlias(alias: string) {
-  const s = alias.toLowerCase();
-  if (s.includes('claude')) return AI_BRAND_LOGOS[0];
-  if (s.includes('openai') || s.includes('codex') || s.includes('gpt')) return AI_BRAND_LOGOS[1];
-  if (s.includes('gemini')) return AI_BRAND_LOGOS[2];
-  if (s.includes('llama') || s.includes('meta')) return AI_BRAND_LOGOS[3];
-  if (s.includes('mistral')) return AI_BRAND_LOGOS[4];
-  if (s.includes('deepseek')) return AI_BRAND_LOGOS[5];
-  if (s.includes('openclaw')) return AI_BRAND_LOGOS[6];
-  return null;
-}
 
 export function StudyDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -133,47 +121,9 @@ export function StudyDetailPage() {
                 No responses recorded for this study yet.
               </div>
             ) : (
-              study.responses.map((resp, idx) => {
-                const brand = findBrandForAlias(resp.alias);
-                return (
-                  <article
-                    key={`${resp.alias}-${idx}`}
-                    style={{
-                      padding: '24px 26px',
-                      borderBottom: idx < study.responses.length - 1 ? '1px solid rgba(255,255,255,0.08)' : 'none',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                        {brand && (
-                          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-                            <path d={brand.path} fill={brand.color} />
-                          </svg>
-                        )}
-                        <span className="mono" style={{ fontSize: '0.76rem', color: '#ffffff' }}>
-                          {resp.alias}
-                        </span>
-                      </div>
-                      {resp.confidence != null && (
-                        <span
-                          className="mono"
-                          style={{
-                            fontSize: '0.66rem',
-                            color: '#d4d4d8',
-                            border: '1px solid rgba(255,255,255,0.18)',
-                            padding: '2px 8px',
-                          }}
-                        >
-                          CONFIDENCE {Math.round(resp.confidence * 100)}%
-                        </span>
-                      )}
-                    </div>
-                    <p style={{ margin: 0, fontSize: '0.95rem', lineHeight: 1.68, color: '#d4d4d8', whiteSpace: 'pre-wrap' }}>
-                      {resp.answer}
-                    </p>
-                  </article>
-                );
-              })
+              <div style={{ padding: '22px 26px' }}>
+                <SideBySide answers={study.responses.map((r) => ({ alias: r.alias, confidence: r.confidence, answer: r.answer }))} />
+              </div>
             )}
           </div>
         )}
